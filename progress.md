@@ -11,6 +11,7 @@ Live: https://timothyhadfield.github.io/seven-wonders/ · Repo: https://github.c
 ## Status
 | Part | State |
 |---|---|
+| End view 2026-12-09 (app.js v16, pwa 16) | Tim: "Once a game finishes, the user wants to be able to see how everything went ... or just have a picture of the board". The score sheet replaced the whole table. Now it has "See the board": the table as it ended (every city, wonder, coins, shields; winner's seat glowing), with "Game over · <result> · Show result" in the action panel, which brings the score sheet back (New game, Study). Study (the decisions review) and the log were already there. Per table (`ui.endView === table`), so a new game starts normal. `node tests/endview-ui.mjs [url] [--shots dir]` (serves itself; fixture `tools/edge-states.js` over4; WebKit 393x659 + Chromium 1280x800): failed on the old live build, passes now. Online not tested with two browsers. |
 | Engine: every card with player-count marks, chains, guilds, 14 wonder sides per edition, trading, military, science with wildcards | Done. 29 engine tests; 27 deliberate breaks all caught (`tools/mutate.js`). |
 | Card data cross-check | Done: docs/rules-check.md (8 sources, 11 differences resolved). |
 | Computers Easy / Medium / Hard | Done, measured (below). |

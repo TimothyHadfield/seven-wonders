@@ -473,6 +473,10 @@
       store.settings[k] = k === 'level' ? segB.dataset.v : Number(segB.dataset.v);
       save(); renderPlay(); return;
     }
+    // Tim, 2026-12-09: "Once a game finishes, the user wants to be able to see how everything went ... or just have a
+    // picture of the board". "See the board" puts the score sheet aside (the table as it ended); the bar brings it back.
+    if (t.closest('[data-end="seeboard"]')) { ui.endView = table; renderPlay(); return; }
+    if (t.closest('[data-end="showresult"]')) { ui.endView = null; renderPlay(); return; }
     if (t.closest('[data-start]')) { startGame(); return; }
     if (t.closest('[data-daily]')) { startDaily(); return; }
     if (t.closest('[data-rules]')) { openRules(); return; }
@@ -743,7 +747,9 @@
     // the game just ended at the table: the last plays and the Age III battles stay on the table a few seconds with
     // the winner's seat glowing, then the score sheet (the Catan lesson, Tim 2026-11-25: "it instantly ends")
     let finale = false;
-    if (v.phase === 'over') {
+    const endView = v.phase === 'over' && !!table && ui.endView === table;
+    if (endView) pl = Object.assign({}, pl, { steps: [] });
+    else if (v.phase === 'over') {
       const sc = pl.steps.find(s => s.fx === 'scores');
       if (sc && $('#game') && ui.tab === 'play') {
         const t0 = sc.at, ms = FX.settings.animSpeed === 'fast' ? FINALE_FAST : FINALE_MS;
@@ -817,6 +823,7 @@
       actHTML = actPanel(v, opts, ranked);
     } else actHTML = waitHTML(v);
     if (finale) actHTML = finaleHTML(v);
+    if (endView) { handHTML = ''; actHTML = '<div class="endbar"><span>Game over · ' + winText(v) + '</span><button class="btn primary small" data-end="showresult">Show result</button></div>'; }
 
     // seats round the table from your left: left neighbour, the far side, right neighbour
     const farSeats = [];
@@ -848,10 +855,14 @@
       (table.online ? ' Room <b style="color:var(--text)">' + esc(net.snap.code || '') + '</b>' : '') + '</div></div>' +
       '</div>';
     layoutHand(fanSel, dealIn ? pl.handDelay : -1, v.age);
-    if (finale) v.result.winners.forEach(w => vPlay.querySelectorAll('#game .seat[data-city="' + w + '"], #game .me[data-city="' + w + '"]').forEach(el => el.classList.add('won')));
+    if (finale || endView) v.result.winners.forEach(w => vPlay.querySelectorAll('#game .seat[data-city="' + w + '"], #game .me[data-city="' + w + '"]').forEach(el => el.classList.add('won')));
     fxRun(pl);
   }
   // the act panel during those seconds: who won, and with how many points
+  function winText(v) {
+    const w = v.result.winners;
+    return w.indexOf(ME) >= 0 ? (w.length > 1 ? 'Shared win!' : 'You win!') : esc(w.map(x => nameOf(v, x)).join(' & ')) + ' win' + (w.length > 1 ? '' : 's') + '!';
+  }
   function finaleHTML(v) {
     const R = v.result, w = R.winners;
     const who = w.indexOf(ME) >= 0 ? (w.length > 1 ? 'Shared win!' : 'You win!') : esc(w.map(x => nameOf(v, x)).join(' & ')) + ' win' + (w.length > 1 ? '' : 's') + '!';
@@ -1115,7 +1126,8 @@
       (won ? (R.winners.length > 1 ? 'Shared win!' : 'You win!') : esc(R.winners.map(w => nameOf(v, w)).join(' & ')) + ' win' + (R.winners.length > 1 ? '' : 's')) + '</div>' +
       '<div class="muted small">You: ' + R.scores[ME].total + ' points · place ' + place + ' of ' + v.n + (dec.length ? ' · ' + lost.toFixed(1) + ' points lost vs Hard' : '') + '</div></div>' +
       '<div class="panel pad scroll" style="overflow-x:auto">' + scoreTable(v, ME, zero) + '</div>' +
-      '<div class="row"><button class="btn primary grow" data-end="new">New game</button><button class="btn grow" data-end="study">Study</button></div></div>';
+      '<div class="row"><button class="btn primary grow" data-end="new">New game</button><button class="btn grow" data-end="study">Study</button></div>' +
+      '<div class="row"><button class="btn grow" data-end="seeboard">See the board</button></div></div>';
     vPlay.onclick = null;
     $('[data-end="new"]', vPlay).addEventListener('click', () => {
       if (table.online) { leaveOnline(); return; }
