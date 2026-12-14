@@ -110,16 +110,18 @@
       ME = snap.mySeat >= 0 ? snap.mySeat : 0;
       // off the Play tab the game still sounds (the screen catches up when you come back)
       if (ui.tab !== 'play') { try { const v = table.view(); fxRun(fxStep(v, v.waiting.indexOf(ME) >= 0 && !(v.phase === 'pick' && v.pick))); } catch (e) { /* ignore */ } }
-      if (snap.status === 'finished' && snap.pub && !net.savedLast) { net.savedLast = true; saveLast(table.view(), ui.dec || []); }
+      if (snap.status === 'finished' && snap.pub && !net.savedLast) { net.savedLast = true; recordOnline(table.view()); saveLast(table.view(), ui.dec || []); }
     } else if (table && table.online) backToLocal();
     if (snap.status === 'closed' || snap.status === 'left') {
       store.online = false; save();
+      if (P) P[snap.status === 'closed' ? 'cancel' : 'abandon']('online');
       if (snap.status === 'closed') toast('The room was closed');
     }
     if (ui.tab === 'play') renderPlay();
   }
   function leaveOnline() {
     const r = net.room;
+    if (P) P.abandon('online');
     store.online = false; ui.online = false; save();
     backToLocal(); resetSel();
     if (r) r.leave().catch(() => {});
@@ -302,7 +304,7 @@
 
   // ================================================================== PLAY
   const vPlay = $('#v-play');
-  function renderPlay() { vPlay.classList.remove('ingame'); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
+  function renderPlay() { logSync(); vPlay.classList.remove('ingame'); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
 
   function strengthText() {
     const S = STRENGTH_NOTE;
@@ -318,6 +320,7 @@
       '<div class="label">Players</div><div class="seg" data-set="n">' + [3, 4, 5, 6, 7].map(n => '<button aria-pressed="' + (s.n === n) + '" data-v="' + n + '">' + n + '</button>').join('') + '</div>' +
       '<div class="row"><span class="label grow">Computers</span>' + qBtn(strengthText()) + '</div>' +
       '<div class="seg" data-set="level">' + ['easy', 'medium', 'hard'].map(l => '<button aria-pressed="' + (s.level === l) + '" data-v="' + l + '">' + cap(l) + '<small>' + LEVEL_NOTE[l] + '</small></button>').join('') + '</div>' +
+      (P ? P.challengeHTML() : '') +
       '<button class="btn primary" data-start style="width:100%">Deal</button>' +
       '<button class="btn" data-on="open" style="width:100%">Play online</button>' +
       (SP || SC ? '<div class="row">' + (SP ? '<button class="btn small grow" data-daily>' + (dailyDone() ? 'Daily ✓' : 'Daily') + '</button>' : '') +
@@ -355,7 +358,7 @@
       if (s.wonder) init.pick = [s.wonder];
     }
     const st = E.newGame(JSON.parse(JSON.stringify(init)));
-    store.game = { state: st, dec: [], undo: [], init, acts: [], level, helped: false, recorded: false, finished: false, daily: o.daily || null, tutorial: !!o.tutorial };
+    store.game = { gid: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), state: st, dec: [], undo: [], init, acts: [], level, helped: false, recorded: false, finished: false, daily: o.daily || null, tutorial: !!o.tutorial };
     save();
     table = new LocalTable(store.game);
     ME = 0; resetSel(); ui.prevKey = ''; ui.prevCities = null; ui.fx.prev = Sfx.empty(n);
@@ -371,7 +374,7 @@
   // ---- Undo (games vs computers only; not in the Daily or the guided game). Undo takes back your last pick,
   // after which you have seen the next hand, so a game with Undo counts as "with help" in My stats.
   const UNDO_MAX = 6;
-  function undoShown() { const g = store.game; return !!(table && !table.online && g && !g.daily && !g.tutorial); }
+  function undoShown() { const g = store.game; return !!(table && !table.online && g && !g.daily && !g.tutorial) && !isChal(); }
   function canUndo() { const g = store.game; return undoShown() && !!(g.undo && g.undo.length) && !g.finished; }
   function undo() {
     if (!canUndo()) return;
@@ -388,16 +391,49 @@
   // ---- My stats (js/profile.js + js/swprofile.js): one result per game vs computers. Leaving after your first
   // pick counts as a loss; hint, card values or Undo make it "with help" (not rated); the guided game never counts.
   const SP = window.SWProfile && window.Profile ? window.SWProfile : null;
+  const P = SP ? window.Profile : null;
+  // ---- the game log (shared kit js/profile.js) follows the table: opens the record, or carries it on after a reload (repeats are ignored)
+  const slotNow = () => (table && table.online ? 'online' : 'g');
+  const isChal = () => !!P && !!table && P.isChallenge(slotNow());
+  const showVals = () => !!store.settings.values && !isChal();
+  const showOdds = () => !!store.settings.odds && !isChal();
+  /** Leaving a challenge game says what it costs first; otherwise the game's own question. */
+  function askLeave(slot, msg, yes, then) {
+    const o = P && P.openGame(slot);
+    if (o && o.c) P.confirmQuit(slot).then(y => { if (y) then(); }); else confirmBox(msg, yes, then);
+  }
+  function logSync() {
+    if (!P) return;
+    let code = null; try { code = localStorage.getItem('online.seven-wonders'); } catch (e) { /* blocked */ }
+    const on = !!(table && table.online);
+    if (!on && !store.online && !code) P.settle(false, 'online');
+    const g = store.game;
+    if (!g || g.tutorial) P.settle(false);
+    if (on) {
+      const s = net.snap, v = s && s.pub && s.mySeat >= 0 ? table.view() : null;
+      if (v && v.phase !== 'over' && s.code) P.begin({ slot: 'online', key: s.code, mode: 'online', players: v.n, variant: SP.variant(v), opp: (s.seats || []).filter(x => x.kind !== 'human').map(() => (s.options || {}).level || 'medium') });
+      return;
+    }
+    if (!g || g.tutorial || g.recorded || g.finished || !g.init || !g.level || !table) return;
+    const v = table.view();
+    P.begin({ key: g.gid || 's' + g.init.seed, mode: 'computer', level: g.level, players: v.n, variant: SP.variant(v), opp: new Array(v.n - 1).fill(g.level), daily: !!g.daily, seed: g.init.seed, challenge: g.gid ? undefined : false });
+  }
+  function recordOnline(v) {
+    if (!P || !P.openGame('online') || !v.result) return;
+    const R = v.result, w = R.winners.indexOf(ME) >= 0, tie = w && R.winners.length > 1;
+    try { P.recordResult({ mode: 'online', level: null, won: w && !tie, draw: tie, score: R.scores[ME].total, log: Object.assign(SP.details(v, ME, ui.dec), { slot: 'online' }) }); } catch (e) { /* the stats never stop the game */ }
+  }
   function recordGame() {
     const g = store.game;
     if (!SP || !g || !g.state || g.recorded || g.tutorial || !g.level || !g.init) return;
     g.recorded = true;
     try {
       const v = E.view(g.state, 0);
-      if (v.phase !== 'over' && !(g.acts || []).some(a => a.t !== 'side')) { save(); return; } // dealt and left at once: not a game
+      if (v.phase !== 'over' && !(g.acts || []).some(a => a.t !== 'side')) { P.abandon(); save(); return; } // dealt and left at once: not a game
       const p = v.players[0];
       const r = SP.result({ v, me: 0, level: g.level, helped: g.helped, daily: !!g.daily, stagesTotal: p.side ? E.stagesOf(v, p).length : 0 });
       if (g.daily) r.date = g.daily;   // a Daily finished after midnight still belongs to the day it was dealt
+      r.log = Object.assign(SP.details(v, 0, g.dec), v.phase === 'over' ? {} : { abort: true });
       window.Profile.recordResult(r);
     } catch (e) { /* the stats never stop the game */ }
     save();
@@ -555,6 +591,7 @@
     } else {
       body = '<div class="panel"><span class="label">Your name</span>' +
         '<input class="txt" id="on-name" maxlength="20" autocomplete="nickname" placeholder="Name" value="' + esc(store.settings.name || '') + '">' +
+        (P ? P.challengeHTML() : '') +
         '<button class="btn primary" data-on="create" style="width:100%">Create a room</button>' +
         '<p class="muted small" style="margin:0">Uses your player count, edition and computer level. Open seats can be friends or computers.</p></div>' +
         '<div class="panel"><span class="label">Join a friend</span><div class="row">' +
@@ -800,9 +837,9 @@
       fanSel = ui.sel;
       actHTML = leaderPanel(v, me);
     } else if ((v.phase === 'pick' || v.phase === 'seventh') && toAct) {
-      const ranked = (store.settings.values || ui.hint) ? rankNow(v) : null;
+      const ranked = (showVals() || ui.hint) ? rankNow(v) : null;
       // the card values on show make this game "with help" in My stats
-      if (store.settings.values && !table.online && store.game && !store.game.helped && !store.game.tutorial) { store.game.helped = true; save(); }
+      if (showVals() && !table.online && store.game && !store.game.helped && !store.game.tutorial) { store.game.helped = true; save(); }
       const best = ranked && ranked[0];
       const val = {};
       if (ranked) for (const r of ranked) { const k = r.a.i; if (!(k in val) || r.v > val[k]) val[k] = r.v; }
@@ -814,7 +851,7 @@
       handHTML = '<div class="fan">' + v.hand.map((id, k) => {
         const o = opts[k];
         const can = o.build.ok || o.oly;
-        const badge = (store.settings.values && ranked ? '<div class="val" style="color:' + heat(val[k], lo, hi) + '">' + (val[k] >= 0 ? '+' : '') + val[k].toFixed(1) + '</div>' : '') +
+        const badge = (showVals() && ranked ? '<div class="val" style="color:' + heat(val[k], lo, hi) + '">' + (val[k] >= 0 ? '+' : '') + val[k].toFixed(1) + '</div>' : '') +
           (o.build.ok ? (o.build.free ? '<span class="st">free</span>' : (o.build.coin + o.build.opts[0].L + o.build.opts[0].R + (o.build.opts[0].B || 0) ? '<span class="st">' + (o.build.coin + o.build.opts[0].L + o.build.opts[0].R + (o.build.opts[0].B || 0)) + '¢</span>' : '')) : '');
         return A.face(card(v, id), { cls: (ui.sel === k ? 'sel is-up ' : '') + (can ? '' : 'dim ') + (ui.hint && best && best.a.i === k ? 'hint ' : '') + (newTurn && !dealIn ? 'fanin' : ''),
           attr: ' data-pick="' + k + '"' + (newTurn && !dealIn ? ' style="animation-delay:' + (pl.handDelay + k * Math.round(35 * fxSp())) + 'ms"' : ''), badge });
@@ -836,7 +873,7 @@
     const myRows = Math.max(0, (me.lead || []).length, ...Object.values(myCols));
     vPlay.innerHTML = '<div id="game"' + (myRows >= 3 ? ' data-crowd="' + Math.min(4, myRows) + '"' : '') + ' style="--land:' + pl.land + 'ms">' +
       '<div class="status"><div class="far">' + farSeats.map(s => seatHTML(v, s, null, pr)).join('') + '</div><div class="tools">' +
-      '<button class="icon-btn" id="btn-hint" title="Hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></button>' +
+      (isChal() ? P.markHTML(slotNow()) : '<button class="icon-btn" id="btn-hint" title="Hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></button>') +
       (undoShown() ? '<button class="icon-btn" id="btn-undo" title="Undo your last pick" aria-label="Undo"' + (canUndo() ? '' : ' disabled') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>' : '') +
       '<button class="icon-btn" id="btn-all" title="All cities" aria-label="All cities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l4-3 4 3v12M13 21V12l4-3 3 3v9"/></svg></button>' +
       '<button class="icon-btn" id="btn-log" title="Log" aria-label="Log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></button>' +
@@ -906,7 +943,7 @@
       const sc = E.stageCost(v, ME);
       return '<div class="head"><b>' + (v.phase === 'seventh' ? 'Play your 7th card' : 'Pick a card') + '</b><span class="grow"></span>' + (ui.hint && ranked && ranked[0] ? '<span class="small">Hint: <b>' + hintWords(v, ranked[0]) + '</b></span>' : '') + '</div>' +
         '<div class="tx">' + (v.phase === 'pick' ? 'Hands pass ' + (v.age === 2 ? 'right ▶' : '◀ left') + ' this age. ' : '') + (sc.ok ? 'Your next wonder stage is affordable.' : 'Next wonder stage: ' + esc(sc.why || '')) + '</div>' +
-        (store.settings.odds && v.phase === 'pick' ? '<div class="odds">' + (v.turn + v.n <= 6 ? 'This hand comes back on turn <b>' + (v.turn + v.n) + '</b>' : 'You won’t see this hand again') + (v.age === 3 ? ' · ' + (v.n + 2) + ' guilds in this age' : '') + '</div>' : '') +
+        (showOdds() && v.phase === 'pick' ? '<div class="odds">' + (v.turn + v.n <= 6 ? 'This hand comes back on turn <b>' + (v.turn + v.n) + '</b>' : 'You won’t see this hand again') + (v.age === 3 ? ' · ' + (v.n + 2) + ' guilds in this age' : '') + '</div>' : '') +
         (v.lhand && v.lhand.length ? '<div class="odds">Leaders kept for later: <b>' + v.lhand.map(x => esc(card(v, x).name)).join(', ') + '</b></div>' : '');
     }
     const id = v.hand[k];
@@ -929,7 +966,7 @@
     return '<div class="head"><span class="cchip" style="background:' + A.COLOR_HEX[c.color] + '"></span><b>' + esc(c.name) + '</b><span class="grow"></span>' +
       (ui.hint && ranked && ranked[0] ? '<span class="small">Hint: <b>' + hintWords(v, ranked[0]) + '</b></span>' : '') + '</div>' +
       '<div class="tx">' + esc(Cd.effectText(c)) + (c.to.length ? '. Makes free later: ' + esc(c.to.join(', ')) : '') + (c.from.length ? '. Free if you have ' + esc(c.from.join(' or ')) : '') + '</div>' +
-      (store.settings.odds ? '<div class="odds">' + oddsFor(v, id) + '</div>' : '') + multi +
+      (showOdds() ? '<div class="odds">' + oddsFor(v, id) + '</div>' : '') + multi +
       '<div class="btns">' +
       '<button class="btn primary" data-do="build"' + (b.ok || o.oly ? '' : ' disabled') + '>Build<small>' + (b.ok ? bCost : o.oly ? 'free (wonder)' : esc(shortWhy(b.why))) + valOf(b.ok && !useOly ? 'build' : 'oly') + '</small></button>' +
       '<button class="btn" data-do="wonder"' + (w.ok ? '' : ' disabled') + '>Stage<small>' + (w.ok ? (wP.L + wP.R + (wP.B || 0) ? wP.L + wP.R + (wP.B || 0) + '¢' : 'own') : esc(shortWhy(w.why))) + valOf('wonder') + '</small></button>' +
@@ -1091,9 +1128,9 @@
       closeSheet();
       if (b.dataset.m === 'quit') {
         const g = store.game, counts = SP && g && !g.tutorial && (g.acts || []).some(x => x.t !== 'side');
-        confirmBox('Quit this game? It can’t be resumed.' + (counts ? ' It counts as a loss in My stats.' : ''), 'Quit', () => { dropGame(); renderPlay(); });
+        askLeave('g', 'Quit this game? It can’t be resumed.' + (counts ? ' It counts as a loss in My stats.' : ''), 'Quit', () => { dropGame(); renderPlay(); });
       }
-      if (b.dataset.m === 'leave') confirmBox('Leave the room? A computer takes your seat.', 'Leave', leaveOnline);
+      if (b.dataset.m === 'leave') askLeave('online', 'Leave the room? A computer takes your seat.', 'Leave', leaveOnline);
       if (b.dataset.m === 'close') confirmBox('End the room for everyone?', 'End', () => { net.room.close(); leaveOnline(); });
     });
   }

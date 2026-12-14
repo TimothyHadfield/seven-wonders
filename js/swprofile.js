@@ -3,7 +3,7 @@
 
    What counts as one game: a whole game vs computers. Quitting after your first pick counts as a loss.
    A game where you used Undo, the hint or the card values counts as "with help" and isn't rated.
-   The guided first game and online games aren't counted. Plain script: window.SWProfile in the browser,
+   Online games are logged but not rated; the guided first game isn't counted. Plain script: window.SWProfile in the browser,
    module.exports in node. */
 (function (root) {
   'use strict';
@@ -31,11 +31,24 @@
   // Today's Daily game: the same wonders, sides, deals and computers for everyone that day (1st edition, you vs 3 Hard).
   const DAILY = { level: 'hard', n: 4, ed: 1, sides: 'random' };
 
+  // Names for the Stats tab (the game log, kit 2.0). No seat: everyone picks at the same time.
+  const LOG = { scoreName: 'Points', othersName: 'Best opponent', note: 'No undo, hints, values or odds. Quitting is a loss.',
+    x: { place: { name: 'Place', dp: 1 }, mil: { name: 'Military points', dp: 1 }, sci: { name: 'Science points', dp: 1 }, civ: { name: 'Civil points', dp: 1 }, stages: { name: 'Wonder stages', dp: 1 }, coins: { name: 'Coins at the end', dp: 1 }, lost: { name: 'Points lost vs Hard', dp: 1 }, best: { name: 'Same pick as Hard', pct: true } } };
+  const variant = v => (v.ed === 2 ? '2nd' : '1st') + ' edition' + (v.lead ? ', Leaders' : '');
+  // dec = the study log: [{ lost }], one per card you played
+  function details(v, me, dec) {
+    const R = v.result, p = v.players[me], s = R && R.scores[me], d = dec || [];
+    const place = s && 1 + R.scores.filter((q, i) => q.total > s.total || (q.total === s.total && (v.players[i].coins || 0) > (p.coins || 0))).length;
+    return { score: s ? s.total : null, others: R ? R.scores.filter((_, i) => i !== me).map(q => q.total) : null, players: v.n, variant: variant(v),
+      x: Object.assign({ stages: p.stages || 0, lost: d.length ? Math.round(d.reduce((a, q) => a + q.lost, 0) * 10) / 10 : null, best: d.length ? d.filter(q => q.lost < 0.05).length / d.length : null },
+        s ? { place, mil: s.military, sci: s.science, civ: s.civil, coins: p.coins } : {}) };
+  }
+
   function init(onDaily) {
     if (!root.Profile) return false;
     root.Profile.init({
       game: 'seven-wonders', levels: LEVELS, achievements: ACH,
-      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, online: { hide: true } },
+      modes: { computer: { name: 'vs computer' }, help: { name: 'With help' }, online: { name: 'Online' } }, log: LOG,
       daily: { title: 'Daily game', onPlay: () => onDaily && onDaily() },
     });
     return true;
@@ -56,7 +69,7 @@
     return { mode, level: mode === 'computer' ? g.level : null, won: w, draw, score: extra.total || 0, daily: !!g.daily, extra };
   }
 
-  const api = { LEVELS, ACH, DAILY, RANK, init, result };
+  const api = { LEVELS, ACH, DAILY, RANK, LOG, variant, details, init, result };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.SWProfile = api;
 })(typeof window !== 'undefined' ? window : globalThis);
