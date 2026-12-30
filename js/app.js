@@ -78,7 +78,7 @@
   const net = { room: null, snap: null, busy: false, connecting: false, savedLast: false };
   function loadOnline() {
     if (net.room) return Promise.resolve(net.room);
-    return import(new URL('js/online.js?v=9e5f984d', location.href).href).then(mod => {
+    return import(new URL('js/online.js?v=a77165e1', location.href).href).then(mod => {
       if (net.room) return net.room;
       net.room = mod.createOnline({ game: OG.game, gameId: 'seven-wonders', botDelayMs: 700 });
       net.room.on('change', onNet);
