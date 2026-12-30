@@ -717,6 +717,15 @@
   #fx-panel .switch input:checked + span { background: var(--accent); }
   #fx-panel .switch input:checked + span::after { transform: translateX(20px); }
   #fx-panel .fx-why { font-size: 12.5px; color: var(--muted); padding: 0 0 8px; }
+/* the game's icon at the top left: opens the menu of all games (on a laptop the menu on the edge has it) */
+.hub { position: relative; flex: none; display: block; width: 26px; height: 26px; }
+:not(.hero) > .hub img { display: block; width: 26px; height: 26px; border-radius: 6px; }
+.hub::after { content: ""; position: absolute; inset: -8px -10px -8px -8px; }
+.hero .hub { width: auto; height: auto; } .hero .hub img, .hero .hub svg { display: block; }
+/* four far seats on a phone: slightly slimmer buttons, so the names keep the letters they had */
+@media (max-width: 430px) { .status:has(.seat:nth-child(4)) .icon-btn { width: 32px; } .status:has(.seat:nth-child(4)) .tools { gap: 2px; } .status:has(.seat:nth-child(4)) > .hub, .status:has(.seat:nth-child(4)) > .hub img { width: 24px; height: 24px; } }
+@media (max-width: 360px) { .status:has(.seat:nth-child(4)) .icon-btn { width: 26px; } .status:has(.seat:nth-child(4)) .tools { gap: 1px; } .status:has(.seat:nth-child(4)) { gap: 3px; margin: 0 -2px; } }
+@media (min-width: 900px) { :not(.hero) > .hub { display: none; } }
 </style>
 </head>
 <body>
@@ -749,7 +758,7 @@
 <script src="js/swprofile.js?v=2"></script>
 <script src="js/coach.js?v=3"></script>
 <script src="js/swcoach.js?v=3"></script>
-<script src="js/pwa.js?v=23" data-version="23"></script>
-<script src="js/app.js?v=21"></script>
+<script src="js/pwa.js?v=24" data-version="24"></script>
+<script src="js/app.js?v=22"></script>
 </body>
 </html>

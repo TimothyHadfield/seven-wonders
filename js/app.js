@@ -317,7 +317,7 @@
   function renderSetup() {
     const s = store.settings;
     vPlay.innerHTML = '<div class="setup home">' +
-      '<div class="hero">' + A.ICON + '<div><h1>7 Wonders Lab</h1><p>Draft against measured computers, with live odds.</p></div></div>' +
+      '<div class="hero"><a class="hub" href="../" aria-label="All games">' + A.ICON + '</a><div><h1>7 Wonders Lab</h1><p>Draft against measured computers, with live odds.</p></div></div>' +
       '<div class="panel">' +
       '<div class="label">Players</div><div class="seg" data-set="n">' + [3, 4, 5, 6, 7].map(n => '<button aria-pressed="' + (s.n === n) + '" data-v="' + n + '">' + n + '</button>').join('') + '</div>' +
       '<div class="row"><span class="label grow">Computers</span>' + qBtn(strengthText()) + '</div>' +
@@ -874,7 +874,7 @@
     for (const id of me.city) { const c = card(v, id).color; myCols[c] = (myCols[c] || 0) + 1; }
     const myRows = Math.max(0, (me.lead || []).length, ...Object.values(myCols));
     vPlay.innerHTML = '<div id="game"' + (myRows >= 3 ? ' data-crowd="' + Math.min(4, myRows) + '"' : '') + ' style="--land:' + pl.land + 'ms">' +
-      '<div class="status"><div class="far">' + farSeats.map(s => seatHTML(v, s, null, pr)).join('') + '</div><div class="tools">' +
+      '<div class="status"><a class="hub" href="../" aria-label="All games"><img src="icon.svg" alt=""></a><div class="far">' + farSeats.map(s => seatHTML(v, s, null, pr)).join('') + '</div><div class="tools">' +
       (isChal() ? P.markHTML(slotNow()) : '<button class="icon-btn" id="btn-hint" title="Hint" aria-label="Hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg></button>') +
       (undoShown() ? '<button class="icon-btn" id="btn-undo" title="Undo your last pick" aria-label="Undo"' + (canUndo() ? '' : ' disabled') + '><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>' : '') +
       '<button class="icon-btn" id="btn-all" title="All cities" aria-label="All cities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V9l4-3 4 3v12M13 21V12l4-3 3 3v9"/></svg></button>' +
