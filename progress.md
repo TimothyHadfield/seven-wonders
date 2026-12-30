@@ -74,6 +74,7 @@ Animations off: body class `fx-noanim` stops the CSS deal/pop/sheet animations t
 - Common brief: exact rules and card counts, original art only, $0, phone-first with a real laptop layout, no page scroll on main screens, bottom tabs on phone, "?" explains why, choices in Settings, odds at the point of decision, measured computers behind "How strong?".
 
 ## Traps
+- **2026-12-30: profile kit 2.4.2** (build 20), files swapped only: the phone's Back closes My stats, and My stats no longer lists the same average twice. Friend-match parts stay off here.
 - **2026-12-30: game-pwa kit 1.5.0** (build 19): the "New version" check no longer fires on a deploy that didn't happen. A newer server date is only a hint now; the live files must really differ (`js/pwa.js`, `sw.js`, `tools/pwa-check.mjs` copied unchanged).
 - **Kits 2026-10-28 (sweep):** game-coach 1.2.0 (offer `place:'auto', avoid:['[data-start]']`; index.html sets `--coach-offer-top: 4px` on short landscape so the top spot clears Deal at 659×393) + game-pwa 1.4.0 (data-version 13).
 - **Kits re-copied 2026-10-27 (kitfix):** game-coach 1.1.0 (rules tabs wrap; a note beside a tall target keeps title + 2 lines + buttons) and game-pwa 1.3.0 (`data-extra`). Copies stay byte-identical to `../_coach` / `../_pwa`.
