@@ -22,7 +22,7 @@ for (const [st, local] of [['crowded', S.crowd7], ['normal', S.mid4]]) {
     await ctx.addInitScript(v => { try { localStorage.setItem('coach-offer:seven-wonders-first-game', 'true'); localStorage.setItem('sevenwonders:v1', v); localStorage.setItem('fx:seven-wonders', JSON.stringify({ animations: false })); } catch (e) {} }, local);
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    await p.goto(url); await p.waitForSelector('#game .me .wboard', { timeout: 15000 }); await p.waitForTimeout(800);
+    await p.goto(url + '#play'); await p.waitForSelector('#game .me .wboard', { timeout: 15000 }); await p.waitForTimeout(800);
     await p.screenshot({ path: join(dir, st + '-' + vp + '.png') });
     console.log(st, vp, errs.length ? 'ERR ' + errs.join(' | ') : 'ok');
     await ctx.close();

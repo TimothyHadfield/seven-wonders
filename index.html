@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="css/table.css?v=1">
 <link rel="stylesheet" href="css/profile.css?v=2.4.2">
 <link rel="stylesheet" href="css/coach.css?v=3">
+<link rel="stylesheet" href="css/start.css?v=1">
 <style>
   :root {
     --bg: #0f1117; --bg-soft: #161923; --card: #1a1e2b; --line: #2a3042;
@@ -524,6 +525,14 @@
   }
   /* short screens (phone sideways, laptop at 200% zoom): the start screen in two columns, so it fits without scrolling */
   .setup.home { overflow-y: auto; }
+  .new-h { margin: 0; font-size: 20px; line-height: 1.2; }
+  /* the first screen: a picture card per version (css/start.css); two cards here, so one under the other on a phone, side by side on a laptop */
+  .front-top { flex: none; display: flex; align-items: center; gap: 10px; padding: 0 0 10px; }
+  .front-top h1 { margin: 0; font-size: 19px; line-height: 1.2; }
+  .st { --st-line: var(--line); }
+  .st-grid[data-n="2"] { grid-template-columns: 1fr; }
+  @media (orientation: landscape) and (max-height: 500px) { .front-top { padding: 0 0 5px; } .st-grid[data-n="2"] { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 900px) { .front-top { display: none; } .st-grid[data-n="2"] { grid-template-columns: 1fr 1fr; } }
   @media (max-height: 500px) and (min-width: 560px) {
     .setup.home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-content: start; gap: 8px 12px; max-width: 860px; }
     .setup.home > :not(.panel), .setup.home > details { grid-column: 1; align-self: start; }
@@ -758,7 +767,9 @@
 <script src="js/swprofile.js?v=2"></script>
 <script src="js/coach.js?v=3"></script>
 <script src="js/swcoach.js?v=3"></script>
-<script src="js/pwa.js?v=25" data-version="25"></script>
-<script src="js/app.js?v=23"></script>
+<script src="js/start.js?v=1"></script>
+<script src="js/start-art.js?v=1"></script>
+<script src="js/pwa.js?v=26" data-version="26"></script>
+<script src="js/app.js?v=24"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ const url = process.argv[2];
 const b = await pw.webkit.launch();
 const out = [];
 const ok = (name, cond, extra) => out.push((cond ? 'PASS ' : 'FAIL ') + name + (extra ? '  ' + extra : ''));
-async function page(local) {
+async function page(local, setup = local === undefined) {   // setup: through a card on the first screen to the setup
   const ctx = await b.newContext(pw.devices['iPhone 15']);
   await ctx.addInitScript(() => { try { localStorage.setItem('coach-offer:seven-wonders-first-game', 'true'); } catch (e) {} });  // the guided-game offer stays out of the way
   if (local !== undefined) await ctx.addInitScript(v => { try { localStorage.setItem('sevenwonders:v1', v); } catch (e) {} }, local);
@@ -20,6 +20,7 @@ async function page(local) {
   await p.goto('about:blank');
   await p.goto(url);
   await p.waitForTimeout(500);
+  if (setup) { await p.click('[data-st-card="base"]'); await p.waitForTimeout(200); }
   return { p, errs };
 }
 const onSite = p => p.url().startsWith(url);
@@ -104,7 +105,7 @@ for (const s of bad) {
   ok('corrupt save ' + s.slice(0, 50) + ': every tab draws', Object.values(res).every(x => x > 10) && errs.length === 0, JSON.stringify(res) + ' ' + errs.join(' | '));
 }
 {
-  const { p } = await page('{"v":1,"settings":{"n":"5","ed":"2"}}');
+  const { p } = await page('{"v":1,"settings":{"n":"5","ed":"2"}}', true);
   const sel = await p.evaluate(() => document.querySelector('[data-set="n"] [aria-pressed="true"]')?.dataset.v);
   ok('text player count "5" selects 5', sel === '5', String(sel));
 }

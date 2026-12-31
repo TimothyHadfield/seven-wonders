@@ -85,7 +85,7 @@ for (const [st, local] of [['late7', S.age3_7], ['crowd7', S.crowd7], ['mid4', S
     await ctx.addInitScript(v => { try { localStorage.setItem('coach-offer:seven-wonders-first-game', 'true'); localStorage.setItem('sevenwonders:v1', v); localStorage.setItem('fx:seven-wonders', JSON.stringify({ animations: false })); } catch (e) {} }, local);
     const p = await ctx.newPage();
     const errs = []; p.on('pageerror', e => errs.push(e.message));
-    for (let t = 0; t < 2; t++) { await p.goto(url); if (await p.waitForSelector('#game .me .wboard', { timeout: 15000 }).then(() => 1, () => 0)) break; }
+    for (let t = 0; t < 2; t++) { await p.goto(url + '#play'); if (await p.waitForSelector('#game .me .wboard', { timeout: 15000 }).then(() => 1, () => 0)) break; }
     await p.waitForTimeout(700);
     const m = await p.evaluate(measure);
     if (SHOTS) await p.screenshot({ path: join(SHOTS, st + '-' + vp + '.png') });

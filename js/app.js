@@ -98,7 +98,7 @@
     store.game = n.game;
     table = store.game && store.game.state ? new LocalTable(store.game) : null;
     try { if (table) table.view(); } catch (err) { table = null; store.game = null; }
-    if (table && !wasGame) guard('game');
+    if (table && !wasGame && ui.tab === 'play' && !ui.front) guard('game');
     resetSel(); ui.prevKey = ''; ui.prevCities = null; ui.fx.prev = null;
     closeSheet(true);
     render();
@@ -108,7 +108,7 @@
     net.snap = snap;
     net.busy = false;
     if (snap.status === 'playing' || snap.status === 'finished') {
-      if (!table || !table.online) { table = new OnlineTable(); resetSel(); net.savedLast = false; ui.dec = []; guard('game'); ui.fx.prev = Sfx.empty((snap.pub && snap.pub.n) || 0); }
+      if (!table || !table.online) { table = new OnlineTable(); resetSel(); net.savedLast = false; ui.dec = []; ui.front = ''; guard('game'); ui.fx.prev = Sfx.empty((snap.pub && snap.pub.n) || 0); }
       ME = snap.mySeat >= 0 ? snap.mySeat : 0;
       // off the Play tab the game still sounds (the screen catches up when you come back)
       if (ui.tab !== 'play') { try { const v = table.view(); fxRun(fxStep(v, v.waiting.indexOf(ME) >= 0 && !(v.phase === 'pick' && v.pick))); } catch (e) { /* ignore */ } }
@@ -124,14 +124,18 @@
   function leaveOnline() {
     const r = net.room;
     if (P) P.abandon('online');
+    const played = !!(table && table.online);
     store.online = false; ui.online = false; save();
     backToLocal(); resetSel();
     if (r) r.leave().catch(() => {});
+    ui.front = table && played ? '' : 'cards';   // out of a game: your own saved game, as before; out of the lobby: the cards
+    if (ui.tab === 'play') setUrl();
     renderPlay();
   }
 
   // ------------------------------------------------------------------ ui state
-  const ui = { tab: 'play', online: false, sel: -1, pay: 0, hint: null, prevKey: '', prevCities: null, dec: [], oddsTab: 'cards', oddsN: 4, oddsAge: 1, draftSort: 'win', sci: [0, 0, 0, 0], mil: null,
+  // front: what covers the table on the Play tab: 'cards' (the first screen), 'new' (the setup a card opens) or '' (nothing)
+  const ui = { tab: 'play', front: '', online: false, sel: -1, pay: 0, hint: null, prevKey: '', prevCities: null, dec: [], oddsTab: 'cards', oddsN: 4, oddsAge: 1, draftSort: 'win', sci: [0, 0, 0, 0], mil: null,
     fx: { prev: null, land: 0 } };
   function resetSel() { ui.sel = -1; ui.pay = 0; ui.hint = null; ui.fanSel = -1; }
 
@@ -229,14 +233,21 @@
     document.body.appendChild(back);
   }
   // History: Back closes a sheet, leaves the lobby for setup, and never leaves the site mid-game.
-  // Entries carry g: 'game' | 'lobby' for the layer they belong to, and sheet: 1 while a sheet is open.
-  function hist(state) { try { history.pushState(state, '', '#' + state.tab); } catch (e) { /* file:// */ } }
-  function layer() { return table ? 'game' : ui.online ? 'lobby' : undefined; }
+  // Entries carry g: 'game' | 'lobby' for the layer they belong to, front for the cards or their setup, and sheet: 1 while a sheet is open.
+  // The address: nothing = the cards, #new = the setup, #play = the table, so a reload comes back to the same place.
+  const urlOf = s => (s.tab !== 'play' || !s.front ? '#' + s.tab : s.front === 'new' ? '#new' : location.pathname + location.search);
+  function hist(state) { try { history.pushState(state, '', urlOf(state)); } catch (e) { /* file:// */ } }
+  const inRoom = () => ui.online || !!(table && table.online);   // the room or its lobby: never covered by the cards
+  function layer() { return ui.front && ui.tab === 'play' ? undefined : table && (table.online || !ui.online) ? 'game' : ui.online ? 'lobby' : undefined; }
+  const here = () => ({ tab: ui.tab, g: layer(), front: ui.tab === 'play' ? ui.front : '' });
+  function setUrl() { try { history.replaceState(here(), '', urlOf(here())); } catch (e) { /* file:// */ } }
+  // f() once a rules sheet or My stats closed by hand has taken its history step back (at once when there is none)
+  const afterStep = f => { if (ui.skipPop) ui.afterPop = f; else f(); };
   function guard(g) { const h = history.state || {}; if (h.g !== g || h.sheet) hist({ tab: 'play', g }); }
   function sheet(title, html) {
     const had = !!$('#sheet');
     closeSheet(true);
-    if (!had) hist(Object.assign({ tab: ui.tab }, history.state || {}, { sheet: 1 }));
+    if (!had) hist(Object.assign(here(), history.state || {}, { sheet: 1 }));
     const back = document.createElement('div');
     back.className = 'sheet-back'; back.id = 'sheet';
     back.innerHTML = '<div class="sheet"><div class="row"><h3 class="grow">' + esc(title) + '</h3><button class="btn small ghost" data-close>Close</button></div><div class="scroll">' + html + '</div></div>';
@@ -247,7 +258,7 @@
     const s = $('#sheet');
     if (!s) return;
     s.remove();
-    if (!quiet && history.state && history.state.sheet) try { history.back(); } catch (e) { /* ignore */ }
+    if (!quiet && history.state && history.state.sheet) { ui.skipPop = true; try { history.back(); } catch (e) { ui.skipPop = false; } }
   }
   const card = (g, id) => E.card(g, id);
   const nameOf = (v, s) => (s === ME ? 'You' : v.players[s].name);
@@ -255,27 +266,36 @@
 
   // ------------------------------------------------------------------ tabs + help bubbles
   $('#brand').insertAdjacentHTML('afterbegin', A.ICON);
-  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab, true); });
-  function showTab(tab, push) {
+  $('#tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (!b) return;
+    // Play tapped on Play: the cards (not over an online room)
+    if (b.dataset.tab === 'play' && ui.tab === 'play') { if (ui.front !== 'cards' && !inRoom()) showTab('play', true, 'cards'); return; }
+    showTab(b.dataset.tab, true);
+  });
+  // front (Play only): '' = the game, 'cards', 'new'; left out = the game, or the cards when there is none
+  function showTab(tab, push, front) {
+    const via = ui.tab === 'play' && ui.front === 'cards' && front === 'new';
     ui.tab = tab;
+    if (tab === 'play') ui.front = inRoom() ? '' : front || (table ? '' : 'cards');
     closeSheet(true);
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + tab));
-    if (push) hist({ tab, g: layer() });
+    if (push) hist(Object.assign(here(), via ? { via: 1 } : {}));
     render();
   }
   window.addEventListener('popstate', e => {
-    const s = e.state || { tab: 'play' };
-    if (ui.skipPop) { ui.skipPop = false; return; }   // our own step back after a rules sheet or My stats closed by hand
-    if ((window.COACH && COACH.rulesOpen()) || (window.Profile && window.Profile.isOpen())) { closeOverlays(); if (s.tab === ui.tab) return; }
-    if ($('#sheet')) { closeSheet(true); if (s.tab === ui.tab) return; }
-    if (table && !s.g) { guard('game'); showTab('play', false); return; }  // mid-game: Back stays in the game
-    if (!table && ui.online && !s.g) {
+    const s = e.state || { tab: 'play', front: 'cards' };
+    if (ui.skipPop) { ui.skipPop = false; const f = ui.afterPop; ui.afterPop = null; if (f) f(); return; }   // our own step back after a rules sheet or My stats closed by hand
+    const same = s.tab === ui.tab && (s.tab !== 'play' || (s.front || '') === ui.front);
+    if ($('.confirm-back')) { $('.confirm-back').remove(); if (!s.sheet && !same) hist(here()); return; }   // Back = Cancel
+    if ((window.COACH && COACH.rulesOpen()) || (window.Profile && window.Profile.isOpen())) { closeOverlays(); if (same) return; }
+    if ($('#sheet')) { closeSheet(true); if (same) return; }
+    if (table && (table.online || (ui.tab === 'play' && !ui.front && !ui.online)) && !s.g) { guard('game'); showTab('play', false); return; }  // mid-game: Back stays in the game
+    if (ui.online && !(table && table.online) && !s.g) {
       const st = net.snap && net.snap.status;
       if (st === 'lobby' || st === 'joining') { guard('lobby'); showTab('play', false); confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
       ui.online = false;
     }
-    showTab(s.tab || 'play', false);
+    showTab(s.tab || 'play', false, s.front);
   });
   document.addEventListener('click', e => {
     const old = $('.pop');
@@ -306,7 +326,40 @@
 
   // ================================================================== PLAY
   const vPlay = $('#v-play');
-  function renderPlay() { logSync(); vPlay.classList.remove('ingame'); if (table) renderGame(); else if (ui.online) renderOnline(); else renderSetup(); }
+  function renderPlay() {
+    logSync(); vPlay.classList.remove('ingame');
+    if (ui.front && inRoom()) ui.front = '';
+    if (!ui.front && !table && !ui.online) { ui.front = 'cards'; if (ui.tab === 'play') setUrl(); }   // no game: the cards
+    if (ui.front === 'cards') renderCards(); else if (ui.front) renderSetup();
+    else if (ui.online && !(table && table.online)) renderOnline(); else renderGame();
+  }
+
+  // ---- the first screen (js/start.js, the look shared with other games; pictures js/start-art.js)
+  const CARDS = [
+    { id: 'base', name: 'Base game', sub: '3–7 players, three ages' },
+    { id: 'leaders', name: 'Leaders', sub: 'Draft 4 leaders, play one each age' },
+  ];
+  function renderCards() {
+    const g = store.game, v = table && !table.online ? table.view() : null, over = !!v && v.phase === 'over';
+    const now = !v ? '' : v.lead ? 'leaders' : 'base';
+    const what = !v ? '' : g.tutorial ? 'Guided game' : g.daily ? 'Daily' : CARDS.find(c => c.id === now).name;
+    if (!$('#start')) vPlay.innerHTML = '<div class="front-top"><a class="hub" href="../" aria-label="All games">' + A.ICON + '</a><h1>7 Wonders Lab</h1></div><div class="st" id="start"></div>';
+    START.show($('#start'), {
+      cards: CARDS.map(c => Object.assign({ art: SWStartArt(c.id), now: c.id !== now ? '' : over ? 'Game over' : 'Playing' }, c)),
+      cont: !v ? '' : what + ' · ' + v.n + ' players · ' + (over ? 'Game over' : v.phase === 'ldraft' ? 'Leaders draft' : 'Age ' + AGE[v.age] + ', turn ' + Math.max(1, v.turn)),
+      links: [['online', 'Play online']].concat(SP ? [['daily', dailyDone() ? 'Daily ✓' : 'Daily'], ['stats', 'My stats']] : []),
+      pick: k => { store.settings.leaders = k === 'leaders'; save(); showTab('play', true, 'new'); },   // the card sets its own expansion, nothing else
+      rules: SC ? k => openRules(k === 'leaders' ? 'leaders' : '') : null,
+      go: () => { ui.front = ''; guard('game'); renderPlay(); },
+      link: k => { if (k === 'daily') startDaily(); else if (k === 'stats') openStats(); else onlineBtn('open'); },
+    });
+  }
+  // a new game over one under way: asks, and counts it as Quit does
+  function askNew(then) {
+    const g = store.game;
+    if (!g || !table || table.online || g.finished || (g.acts && !g.acts.some(a => a.t !== 'side'))) { then(); return; }
+    askLeave('g', quitText(), 'Quit', then);
+  }
 
   function strengthText() {
     const S = STRENGTH_NOTE;
@@ -317,8 +370,8 @@
   function renderSetup() {
     const s = store.settings;
     vPlay.innerHTML = '<div class="setup home">' +
-      '<div class="hero"><a class="hub" href="../" aria-label="All games">' + A.ICON + '</a><div><h1>7 Wonders Lab</h1><p>Draft against measured computers, with live odds.</p></div></div>' +
-      '<div class="panel">' +
+      '<div class="row">' + START.back('Back') + '<h2 class="new-h">New game</h2></div>' +
+      '<div class="panel">' + leadersRow() +
       '<div class="label">Players</div><div class="seg" data-set="n">' + [3, 4, 5, 6, 7].map(n => '<button aria-pressed="' + (s.n === n) + '" data-v="' + n + '">' + n + '</button>').join('') + '</div>' +
       '<div class="row"><span class="label grow">Computers</span>' + qBtn(strengthText()) + '</div>' +
       '<div class="seg" data-set="level">' + ['easy', 'medium', 'hard'].map(l => '<button aria-pressed="' + (s.level === l) + '" data-v="' + l + '">' + cap(l) + '<small>' + LEVEL_NOTE[l] + '</small></button>').join('') + '</div>' +
@@ -337,6 +390,8 @@
       'At the end of each age you fight both neighbours with shields. Most points after Age III wins; ties go to the most coins.</p></details>' +
       '</div>';
   }
+  const swRow = (k, label, sub) => '<div class="setrow"><div class="grow"><b>' + label + '</b><span>' + sub + '</span></div><label class="switch"><input type="checkbox" data-sw="' + k + '"' + (store.settings[k] ? ' checked' : '') + '><span></span></label></div>';
+  const leadersRow = () => swRow('leaders', 'Leaders expansion', 'Off = base game. Draft 4 leaders, play one at the start of each age; 6 starting coins.');
   function sidesWord() {
     const s = store.settings.sides;
     if (s === 'default') return store.settings.ed === 1 ? 'random' : 'chosen';
@@ -364,7 +419,8 @@
     save();
     table = new LocalTable(store.game);
     ME = 0; resetSel(); ui.prevKey = ''; ui.prevCities = null; ui.fx.prev = Sfx.empty(n);
-    guard('game');
+    ui.front = ''; ui.online = false; ui.endView = null;
+    if ((history.state || {}).via) setUrl(); else guard('game');   // the table takes the setup's place: Back leads past it
     renderPlay();
   }
   // a game whose result still has to go to My stats (left mid-game) is recorded before it is dropped
@@ -441,26 +497,27 @@
     save();
   }
   function dailyDone() { try { return !!(window.Profile && window.Profile.daily.played()); } catch (e) { return false; } }
-  function busyMsg() {
-    if (table && table.online) return 'Leave the online room first';
-    if (table && store.game && !store.game.finished) return 'Finish or quit this game first';
-    return '';
-  }
+  const busyMsg = () => (table && table.online ? 'Leave the online room first' : '');
   function startDaily() {
     const P = window.Profile;
     if (!P || !SP) return;
     if (dailyDone()) { openStats('daily'); return; }
     const m = busyMsg(); if (m) { toast(m); return; }
     if (P.isOpen()) P.closePanel();
-    if (table) dropGame();
-    const day = P.daily.date(), D = SP.DAILY;
-    if (ui.tab !== 'play') showTab('play', true);
-    startGame({ daily: day, seed: P.daily.seed(day, 'seven-wonders-deal') >>> 0, n: D.n, level: D.level, ed: D.ed, sides: D.sides });
+    const day = P.daily.date(), D = SP.DAILY, g = store.game;
+    afterStep(() => {
+      if (table && g && g.daily === day && !g.finished) { if (ui.tab !== 'play' || ui.front) showTab('play', true, ''); return; }   // today's goes on
+      askNew(() => {
+        if (table) dropGame();
+        if (ui.tab !== 'play') showTab('play', true);
+        startGame({ daily: day, seed: P.daily.seed(day, 'seven-wonders-deal') >>> 0, n: D.n, level: D.level, ed: D.ed, sides: D.sides });
+      });
+    });
   }
 
   // ---- Rules sheet + guided first game (js/coach.js + js/swcoach.js)
   const SC = window.COACH && window.SWCoach ? window.SWCoach : null;
-  function pushModal() { try { history.pushState(Object.assign({ tab: ui.tab }, history.state || {}, { sheet: 1 }), '', '#' + ui.tab); } catch (e) { /* file:// */ } }
+  function pushModal() { hist(Object.assign(here(), history.state || {}, { sheet: 1 })); }
   function modalClosedByHand() {
     if (history.state && history.state.sheet) { ui.skipPop = true; try { history.back(); } catch (e) { ui.skipPop = false; } }
   }
@@ -471,11 +528,11 @@
     if (window.Profile && window.Profile.isOpen()) { ui.closingQuiet = true; window.Profile.closePanel(); ui.closingQuiet = false; }
   }
   const modalOpen = () => !!$('#sheet') || !!$('.confirm-back') || !!(window.COACH && COACH.rulesOpen()) || !!(window.Profile && window.Profile.isOpen());
-  function openRules() {
+  function openRules(at) {
     if (!SC) return;
     const had = history.state && history.state.sheet;
     closeOverlays();
-    COACH.rules(Object.assign({}, SC.RULES, { onClose: () => { if (!ui.closingQuiet) modalClosedByHand(); } }));
+    COACH.rules(Object.assign({}, SC.RULES, at ? { open: at } : {}, { onClose: () => { if (!ui.closingQuiet) modalClosedByHand(); } }));
     if (!had) pushModal();
   }
   function openStats(t) {
@@ -488,19 +545,22 @@
   let tour = null;
   function startTutorial() {
     if (!tour) return;
-    const m = busyMsg(); if (m && !(store.game && store.game.tutorial)) { toast(m); return; }
-    if (table) dropGame();
-    tour.reset();
-    if (ui.tab !== 'play') showTab('play', true);
-    const G = SC.GAME;
-    startGame({ tutorial: true, seed: G.seed, n: G.n, level: G.level, ed: G.ed, sides: G.sides });
-    tour.start(0);
+    const m = busyMsg(); if (m) { toast(m); return; }
+    const go = () => {
+      if (table) dropGame();
+      tour.reset();
+      if (ui.tab !== 'play') showTab('play', true);
+      const G = SC.GAME;
+      startGame({ tutorial: true, seed: G.seed, n: G.n, level: G.level, ed: G.ed, sides: G.sides });
+      tour.start(0);
+    };
+    if (store.game && store.game.tutorial) go(); else askNew(go);
   }
   function offerTutorial() {
     if (!SC || !tour || table || ui.online || ui.tab !== 'play' || COACH.offered(SC.ID)) return;
     setTimeout(() => {
       if (table || ui.online || ui.tab !== 'play' || modalOpen()) return;
-      COACH.offer({ id: SC.ID, title: 'New to 7 Wonders?', text: 'Play one guided game against two Easy computers. Each age\'s scoring is explained as it happens.', yes: 'Teach me', no: 'No thanks', onYes: startTutorial, place: 'auto', avoid: ['[data-start]'] });
+      COACH.offer({ id: SC.ID, title: 'New to 7 Wonders?', text: 'Play one guided game against two Easy computers. Each age\'s scoring is explained as it happens.', yes: 'Teach me', no: 'No thanks', onYes: startTutorial, place: 'auto', avoid: ['[data-start]', '.st-tx'] });
     }, 600);
   }
   vPlay.addEventListener('click', e => {
@@ -515,7 +575,8 @@
     // picture of the board". "See the board" puts the score sheet aside (the table as it ended); the bar brings it back.
     if (t.closest('[data-end="seeboard"]')) { ui.endView = table; renderPlay(); return; }
     if (t.closest('[data-end="showresult"]')) { ui.endView = null; renderPlay(); return; }
-    if (t.closest('[data-start]')) { startGame(); return; }
+    if (t.closest('.st-back')) { if (history.state && history.state.via) history.back(); else showTab('play', true, 'cards'); return; }
+    if (t.closest('[data-start]')) { askNew(() => { if (table) dropGame(); startGame(); }); return; }
     if (t.closest('[data-daily]')) { startDaily(); return; }
     if (t.closest('[data-rules]')) { openRules(); return; }
     if (t.closest('[data-stats]')) { openStats(); return; }
@@ -525,16 +586,18 @@
     if (on) { onlineBtn(on.dataset.on); return; }
     const seat = t.closest('[data-seat]');
     if (seat && net.room) { net.room.setSeat(Number(seat.dataset.seat), seat.dataset.kind).then(r => { if (!r.ok) toast(r.message); }); return; }
-    if (table) onGameClick(e);
+    if (table && !ui.front && $('#game')) onGameClick(e);
   });
+  vPlay.addEventListener('change', e => { if (e.target.dataset.sw === 'leaders') { store.settings.leaders = e.target.checked; save(); renderPlay(); } });
 
   // ------------------------------------------------------------------ online lobby
   async function onlineBtn(k) {
-    if (k === 'open') { ui.online = true; guard('lobby'); renderPlay(); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
+    if (k === 'open') { ui.online = true; ui.front = ''; if (ui.tab === 'play') { guard('lobby'); renderPlay(); } else showTab('play', true); loadOnline().catch(() => toast('Online play couldn’t load. Check your internet.')); return; }
     if (k === 'back') {
       if (net.snap && net.snap.status === 'lobby') { confirmBox('Leave this room?', 'Leave', leaveOnline); return; }
-      ui.online = false; renderPlay();
-      if (history.state && history.state.g === 'lobby') try { history.back(); } catch (e) { /* ignore */ }
+      const back = history.state && history.state.g === 'lobby';
+      ui.online = false; ui.front = 'cards'; renderPlay();
+      if (back) try { history.back(); } catch (e) { /* ignore */ } else setUrl();
       return;
     }
     if (k === 'start') {
@@ -798,7 +861,7 @@
         clearTimeout(ui.finaleTimer);
         ui.finaleTimer = setTimeout(() => {
           const f = ui.finale; ui.finale = null;
-          if (!table || ui.tab !== 'play') return;
+          if (!table || ui.tab !== 'play' || ui.front) return;
           const ve = table.view();
           if (ve.phase === 'over') { renderEnd(ve, f.pl); fxRun(f.pl); }
         }, ms);
@@ -1119,6 +1182,10 @@
     store.last = { view: v, dec, me: ME, when: Date.now(), init: g && g.init ? g.init : null, acts: g && g.acts ? g.acts.slice() : null };
     save();
   }
+  function quitText() {
+    const g = store.game, counts = SP && g && !g.tutorial && (g.acts || []).some(x => x.t !== 'side');
+    return 'Quit this game? It can’t be resumed.' + (counts ? ' It counts as a loss in My stats.' : '');
+  }
   function menuSheet() {
     sheet('Game', '<div style="display:flex;flex-direction:column;gap:8px">' +
       (table.online ? '<button class="btn" data-m="leave">Leave the room</button>' + (net.snap && net.snap.isHost ? '<button class="btn" data-m="close">End the room for everyone</button>' : '') :
@@ -1129,8 +1196,7 @@
       if (!b) return;
       closeSheet();
       if (b.dataset.m === 'quit') {
-        const g = store.game, counts = SP && g && !g.tutorial && (g.acts || []).some(x => x.t !== 'side');
-        askLeave('g', 'Quit this game? It can’t be resumed.' + (counts ? ' It counts as a loss in My stats.' : ''), 'Quit', () => { dropGame(); renderPlay(); });
+        askLeave('g', quitText(), 'Quit', () => { dropGame(); renderPlay(); });
       }
       if (b.dataset.m === 'leave') askLeave('online', 'Leave the room? A computer takes your seat.', 'Leave', leaveOnline);
       if (b.dataset.m === 'close') confirmBox('End the room for everyone?', 'End', () => { net.room.close(); leaveOnline(); });
@@ -1170,7 +1236,7 @@
     vPlay.onclick = null;
     $('[data-end="new"]', vPlay).addEventListener('click', () => {
       if (table.online) { leaveOnline(); return; }
-      table = null; store.game = null; save(); renderPlay();
+      table = null; store.game = null; save(); ui.front = 'new'; setUrl(); renderPlay();   // the setup, with what you played last
     });
     $('[data-end="study"]', vPlay).addEventListener('click', () => showTab('study', true));
   }
@@ -1451,7 +1517,6 @@
   const vSet = $('#v-settings');
   function renderSettings() {
     const s = store.settings;
-    const sw = (k, label, sub) => '<div class="setrow"><div class="grow"><b>' + label + '</b><span>' + sub + '</span></div><label class="switch"><input type="checkbox" data-sw="' + k + '"' + (s[k] ? ' checked' : '') + '><span></span></label></div>';
     vSet.innerHTML = '<div class="set scroll">' +
       '<div class="panel"><div class="row"><span class="label grow">Edition</span>' + qBtn('1st edition (2010) is the default and is checked card by card against the published rulebook. 2nd edition (2020) changes some costs, points and wonder boards, and swaps a few cards (Well for Pawnshop, Decorators for Strategists). Details: docs/rules-check.md.') + '</div>' +
       '<div class="seg" data-ed style="margin-top:8px"><button aria-pressed="' + (s.ed === 1) + '" data-v="1">1st edition</button><button aria-pressed="' + (s.ed === 2) + '" data-v="2">2nd edition</button></div></div>' +
@@ -1459,8 +1524,8 @@
       '<div class="seg sm" data-sides style="margin-top:8px">' + [['default', 'Rulebook'], ['random', 'Random'], ['choose', 'Choose'], ['A', 'All A'], ['B', 'All B']].map(([k, l]) => '<button aria-pressed="' + (s.sides === k) + '" data-v="' + k + '">' + l + '</button>').join('') + '</div>' +
       '<div class="setrow"><div class="grow"><b>Your wonder</b><span>Play a wonder of your choice; the others stay random.</span></div><select data-wonder aria-label="Your wonder">' +
       ['', ...Cd.WONDER_IDS].map(w => '<option value="' + w + '"' + (s.wonder === w ? ' selected' : '') + '>' + (w ? esc(Cd.EDITIONS[s.ed].wonders[w].name) : 'Random') + '</option>').join('') + '</select></div></div>' +
-      '<div class="panel">' + sw('leaders', 'Leaders expansion', 'Off = base game. Draft 4 leaders, play one at the start of each age; 6 starting coins.') + '</div>' +
-      '<div class="panel">' + sw('values', 'Card values', 'Hard’s points estimate on every card') + sw('odds', 'Odds line', 'Hand comes back, next player, copies') + '</div>' +
+      '<div class="panel">' + leadersRow() + '</div>' +
+      '<div class="panel">' + swRow('values', 'Card values', 'Hard’s points estimate on every card') + swRow('odds', 'Odds line', 'Hand comes back, next player, copies') + '</div>' +
       (SC || SP ? '<div class="panel">' +
         (SP ? '<div class="setrow"><div class="grow"><b>My stats</b><span>Wins per level, rating, awards and the Daily.</span></div><button class="btn small" data-stats>Open</button></div>' : '') +
         (SC ? '<div class="setrow"><div class="grow"><b>Rules</b><span>How to play, in short sections.</span></div><button class="btn small" data-rules>Open</button></div>' +
@@ -1480,7 +1545,7 @@
     if (e.target.closest('[data-rules]')) { openRules(); return; }
     if (e.target.closest('[data-stats]')) { openStats(); return; }
     if (e.target.closest('[data-tutorial]')) { startTutorial(); return; }
-    if (e.target.closest('[data-online]')) { if (!table) ui.online = true; showTab('play', true); if (table && !table.online) toast('Finish or quit the current game first'); return; }
+    if (e.target.closest('[data-online]')) { if (table && table.online) showTab('play', true); else onlineBtn('open'); return; }   // your saved game waits for you
     if (e.target.closest('[data-reset]')) confirmBox('Clear everything saved on this device?', 'Reset', () => {
       try { localStorage.removeItem(KEY); } catch (err) { /* ignore */ }
       location.reload();
@@ -1497,29 +1562,31 @@
     SP.init(startDaily);
     window.Profile.onChange(what => {
       if (what === 'close' && !ui.closingQuiet) modalClosedByHand();
-      if ((what === 'result' || what === 'me' || what === 'reset' || what === 'import') && ui.tab === 'play' && !table && !ui.online) renderPlay();
+      if ((what === 'result' || what === 'me' || what === 'reset' || what === 'import') && ui.tab === 'play' && ui.front) renderPlay();
     });
   }
   if (SC) {
     const live = () => (table && !table.online && store.game && store.game.tutorial ? { v: table.view(), sel: ui.sel } : null);
-    tour = COACH.tour({ id: SC.ID, steps: SC.steps(live), pauseIf: () => ui.tab !== 'play' || !live() || modalOpen() });
+    tour = COACH.tour({ id: SC.ID, steps: SC.steps(live), pauseIf: () => ui.tab !== 'play' || !!ui.front || !live() || modalOpen() });
     new MutationObserver(() => { if ((table || ui.online) && COACH.closeOffer) COACH.closeOffer(); COACH.update(); }).observe(vPlay, { childList: true });
   }
   if (window.PWA) window.PWA.safeToReload = () => {
     if (modalOpen() || (table && table.online) || store.online || ui.online) return false;
     // a game in progress is saved after every move; reload only between games or away from the table
-    return !table || !!(store.game && store.game.finished) || ui.tab !== 'play';
+    return !table || !!(store.game && store.game.finished) || ui.tab !== 'play' || !!ui.front;
   };
-  const start = (location.hash || '').slice(1);
+  const start = (location.hash || '').slice(1), again = !!history.state;   // again: this entry was ours already (a reload)
   if (['play', 'score', 'odds', 'study', 'settings'].indexOf(start) >= 0) ui.tab = start;
-  try { history.replaceState({ tab: ui.tab }, '', '#' + ui.tab); } catch (e) { /* ignore */ }
-  showTab(ui.tab, false);
-  if (table) hist({ tab: ui.tab, g: 'game' });  // a resumed game: Back stays in the game
+  if (store.online) { ui.online = true; net.connecting = true; }
+  // no address = the cards; #play (a reload mid-game) = the table; a room you were in opens straight away
+  if (ui.tab === 'play') ui.front = ui.online ? '' : start === 'new' ? 'new' : start === 'play' && table ? '' : 'cards';
+  setUrl();
+  showTab(ui.tab, false, ui.front || undefined);
+  if (table && ui.tab === 'play' && !ui.front && !again) hist(here());  // opened straight at the table: Back stays in the game
   if (store.online) {
-    ui.online = true; net.connecting = true; renderPlay();
     loadOnline().then(r => r.resume()).then(ok => {
       net.connecting = false;
-      if (!ok) { store.online = false; ui.online = false; save(); }
+      if (!ok) { store.online = false; ui.online = false; save(); if (ui.tab === 'play') { ui.front = 'cards'; setUrl(); } }   // the room is gone
       renderPlay();
     }).catch(() => { net.connecting = false; renderPlay(); });
   }

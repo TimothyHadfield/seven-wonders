@@ -1,6 +1,6 @@
 {
   "repo": "seven-wonders",
-  "ready": "!!(window.SWApp && document.querySelector('#v-play [data-start], #v-play .hand'))",
+  "ready": "(() => { const c = document.querySelector('[data-st-go]'); if (c && c.offsetParent) c.click(); return !!(window.SWApp && document.querySelector('#v-play [data-st-card], #v-play [data-start], #v-play .hand')); })()",
   "play": [
     "(() => { if (window.COACH && COACH.closeOffer) COACH.closeOffer(); const A = SWApp; if (!A.table) A.startGame({ seed: 7, n: 3, level: 'easy', ed: 1, sides: 'A' }); const v = A.table.view(); window.__turn = v.age * 10 + v.turn; A.act({ t: 'sell', i: 0 }); })()"
   ],

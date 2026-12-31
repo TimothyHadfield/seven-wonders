@@ -34,7 +34,7 @@ async function open(vp, local, opts = {}) {
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); });
-  await p.goto(url + (opts.hash || ''));
+  await p.goto(url + (opts.hash || (local ? '#play' : '#new')));   // past the first screen: the saved game, or the setup
   await p.waitForTimeout(opts.wait || 900);
   return { p, ctx, errs };
 }
@@ -129,8 +129,8 @@ await run('two tabs of the same game', async () => {
   const ctx = await b.newContext(VP.phone);
   await ctx.addInitScript(() => { try { localStorage.setItem('coach-offer:seven-wonders-first-game', 'true'); } catch (e) {} });  // the guided-game offer stays out of the way
   await ctx.addInitScript(v => { try { if (!localStorage.getItem('sevenwonders:v1')) localStorage.setItem('sevenwonders:v1', v); } catch (e) {} }, S.start3);
-  const A = await ctx.newPage(); await A.goto(url); await A.waitForTimeout(800);
-  const B2 = await ctx.newPage(); await B2.goto(url); await B2.waitForTimeout(800);
+  const A = await ctx.newPage(); await A.goto(url + '#play'); await A.waitForTimeout(800);
+  const B2 = await ctx.newPage(); await B2.goto(url + '#play'); await B2.waitForTimeout(800);
   await pickAndDo(A, 0, 'sell'); await A.waitForTimeout(900);
   await pickAndDo(A, 0, 'sell'); await A.waitForTimeout(900);
   const afterA = await state(A);
