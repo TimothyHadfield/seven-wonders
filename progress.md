@@ -1,6 +1,7 @@
 # 7 Wonders Lab — progress
 
 ## START HERE
+2027-01-01: shared kits updated (`online.js` e980ca45, profile 2.5.2, fx 1.0.4). In `js/app.js`: a room the kit still remembers is kept after a reload without internet (`kitRoom()`); Back while still asking a host stops asking, with no message, and the form is free again (`net.snap = null` on leaving). Checked with two headless WebKit phones on the Firebase emulator: join and leave, reload without internet, host reload right after a friend's move. Not on a real iPhone.
 Read order: this file → CLAUDE.md → docs/rules-check.md → docs/ideas.md → chat.md.
 2026-12-14 (app.js v17, pwa 17): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/swprofile.js`. A challenge game has no Undo, hint, card values or odds. Online games are now logged (not rated); not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.
 Last updated: 2026-11-27 (fit pass: readable city stacks, hand numbers and far-seat names at every size). Before that 2026-10-28 (wave 3: Leaders expansion, choose your wonder, Videos; on top of: improvement pass, first build, QA round, design pass, sounds, real-table look, edge pass, visibility pass).

@@ -1,5 +1,7 @@
 # 7 Wonders Lab — chat log
 
+## 2027-01-01 — shared kits e980ca45 / 2.5.2 / 1.0.4 (builder rollout-A): copied in, three small changes around joining, leaving and reloading a room; see progress.md.
+
 ## 2026-10-20 — first build (builder agent from the manager chat)
 - **Asked:** build 7 Wonders per the common + phase-2 game briefs: exact base game (1st/2nd edition), real-table score calculator, odds and theory, measured computers, online seats, original art. Tim: "add … 7 wonders … to the list of games."
 - **Decided:** 1st edition default; Lighthouse counts itself; Duel and 2-player variant skipped (docs/ideas.md); Hard = tuned weights (tools/tune.js).
