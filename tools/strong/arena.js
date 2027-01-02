@@ -3,10 +3,12 @@
 // The hidden cards stay in here. The ages to come have no order until they are dealt (a separate random stream), so
 // there is nothing to peek at but the other hands. `truth` goes only to a player marked .peeks (the planted cheats).
 'use strict';
-const E = require('../../js/engine.js'), F = require('./fast.js'), { Info, shuffle } = require('./info.js');
+const E = require('../../js/engine.js'), F = require('./fast.js'), { Info, shuffle, fill } = require('./info.js');
 const stream = (seed, k) => F.rng((Math.imul(seed ^ 0x5bd1e995, 0x9E3779B1) ^ Math.imul(k + 77, 0x85EBCA6B)) >>> 0);
 
 const hardPlayer = (q) => { if (q.kind === 'discard') return F.hardDiscard(q.S, q.seat); const A = new F.Acts(); F.hard(q.S, q.seat, A); return pickOf(A, q.seat); };
+// Hard with a shaky hand: the site's own noise formula. About as strong as Hard, but nobody can know its next pick.
+const noisyPlayer = (noise) => (q, r) => { if (q.kind === 'discard') return F.hardDiscard(q.S, q.seat); const A = new F.Acts(); F.hard(q.S, q.seat, A, { ...F.HARD, noise, rand: r }); return pickOf(A, q.seat); };
 const pickOf = (A, s) => ({ k: A.k[s], i: A.i[s], L: A.L[s], R: A.R[s], coin: A.coin[s] });
 
 // what one seat is shown
@@ -41,7 +43,12 @@ function game(players, seed, o = {}) {
     const a = S.age, t = S.turn;
     if (S.phase === F.PICK) {
       for (let s = 0; s < n; s++) { const h = S.org(s); info[s].see(a, t, S.hand.subarray(h * 7, h * 7 + S.hn[h])); }
-      const m = players.map((_, s) => put(s, 'pick', t - 1, false)); m.forEach((x, s) => set(s, x)); S.play(A, -1);
+      const m = [], z = o.late;
+      if (z !== undefined) { // seat z has chosen: NOW draw again everything it can't know, so a peek before this is worth nothing (only among players without a memory)
+        m[z] = put(z, 'pick', t - 1, false); const h = S.org(z) * 7, own = S.hand.slice(h, h + 7), dn = S.dn; fill(S, info[z].prepare(a, t - 1, false), later); S.hand.set(own, h); if (S.dn !== dn) throw new Error('pile size changed');
+        for (let s = 0; s < n; s++) { const g = S.org(s); info[s].see(a, t, S.hand.subarray(g * 7, g * 7 + S.hn[g])); }
+      }
+      for (let s = 0; s < n; s++) if (s !== z) m[s] = put(s, 'pick', t - 1, false); m.forEach((x, s) => set(s, x)); S.play(A, -1);
       const rows = m.map((_, s) => shown(s)); for (let s = 0; s < n; s++) { info[s].saw(a, t, rows); info[s].did(a, t, rows[s].kind, A.c[s]); }
     } else if (S.phase === F.SEVENTH) {
       const s = S.who; set(s, put(s, 'seventh', 6, false)); S.play(A, s);
@@ -63,7 +70,7 @@ function table(one, field, n, seed, o = {}) {
   let w = 0, d = 0, ahead = 0;
   for (let s = 0; s < n; s++) {
     const players = Array(n).fill(field); players[s] = one; const time = o.time && players.map((_, i) => (i === s ? o.time : o.timeField));
-    const g = game(players, seed, { ...o, time }); w += g.share[s]; d += g.score[s] - (g.score.reduce((a, b) => a + b, 0) - g.score[s]) / (n - 1);
+    const g = game(players, seed, { ...o, late: o.late ? s : undefined, time }); w += g.share[s]; d += g.score[s] - (g.score.reduce((a, b) => a + b, 0) - g.score[s]) / (n - 1);
     for (let j = 0; j < n; j++) if (j !== s) ahead += (g.score[s] > g.score[j] || (g.score[s] === g.score[j] && g.coins[s] > g.coins[j]) ? 1 : g.score[s] === g.score[j] && g.coins[s] === g.coins[j] ? 0.5 : 0) / (n - 1);
   }
   return [w / n, d / n, ahead / n];
@@ -74,4 +81,4 @@ function summary(rows, n) {
   const [w, wi] = st(0), [d, di] = st(1), [a] = st(2), f = (x) => +(100 * x).toFixed(1);
   return { games: N * n, win: f(w), lo: f(w - wi), hi: f(w + wi), points: +d.toFixed(2), pointsCi: +di.toFixed(2), ahead: f(a) };
 }
-module.exports = { game, table, summary, stream, hardPlayer, pickOf };
+module.exports = { game, table, summary, stream, hardPlayer, noisyPlayer, pickOf };

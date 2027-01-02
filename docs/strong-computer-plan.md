@@ -70,3 +70,26 @@ Judged by a smooth chance of winning made from the final margin over the best ri
 | 7 | a quarter of the thinking, among halving-12x16 | 4 | 300 | what a slower phone would cost |
 
 All three bars passed = the look-ahead is worth taking to the site and is the computer to beat for the pilot. Any missed = stop and report. Read once, no second seeds.
+
+### Result (run 53301228838, read once 2027-01-02, 0.85 job-hours)
+| | Match | Games | Wins (fair) | 95% | Points over the others | ms a move (slowest) |
+|---|---|---|---|---|---|---|
+| 1 | one halving-12x16 among Hards, 4 players | 400 | **93.8%** (25) | 91.2 to 96.3 | +14.3 | 87 (571) |
+| 2 | the same, 3 players | 300 | **100%** (33.3) | 300 of 300 | +17.8 | 67 (389) |
+| 3 | one Hard among halving-12x16, 4 players | 240 | **7.1%** (25) | 3.8 to 10.4 | -3.5 | |
+| 4 | judged by points, among halving-12x16 | 400 | 25.5% (25) | 21.9 to 29.1 | +0.2 | 85 |
+| 5 | judged by won or not, among halving-12x16 | 400 | 21.3% (25) | 17.1 to 25.4 | -1.0 | 82 |
+| 6 | four times the thinking, among halving-12x16 | 300 | 29.8% (25) | 24.7 to 35.0 | +0.7 | 343 (1,355) |
+| 7 | a quarter of the thinking, among halving-12x16 | 300 | 18.3% (25) | 14.2 to 22.4 | -1.3 | 21 (107) |
+
+All three bars passed, `soft` stays. **But rows 1 and 2 were too good to believe**, and row 3 (only 3.5 points) doesn't match them, so they were checked before being used:
+- The match hall's Hard is the site's Hard: the same pick at 7,692 of 7,692 questions, and the same average points (47.5 against 48.1 with 4 players, 49.8 against 49.8 with 3; 400 games each).
+- Two explanations are left: a peek the honesty check misses, or **Hard can be predicted to the card**. It has no randomness, the look-ahead imagines its rivals as exactly Hard, and once the hands have gone round it knows what every rival will pick. No human is like that.
+
+## The second screen, fixed BEFORE the games (seeds 200000+, step `screentwo`, at most 2.7 job-hours)
+| | Match | Games | What it decides |
+|---|---|---|---|
+| A | rows 1 and 2 again, but after the computer has chosen, every card it can't know is **drawn again** | 240 + 180 | Peeking is worthless here. If either win share falls by more than 10 points: a leak, stop, nothing of this counts |
+| B | among **shaky Hards**: the site's own noise (0.5) on Hard's numbers, a different pick 19% of the time | 400 + 300 | The honest figure against a rival that can't be predicted. Same bars: lower bound above 40% / 45%. This is the number to quote, not rows 1 and 2 |
+| C | one shaky Hard among Hards | 4,000 | How much weaker the noise makes it, to read B fairly |
+| D | a look-ahead that imagines shaky rivals, among halving-12x16 | 400 | Replaces the plain one if its lower bound is above 25% |

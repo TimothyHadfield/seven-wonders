@@ -27,7 +27,7 @@ for (let a = 0; a < 7; a++) for (let b = 0; b < 7; b++) for (let c = 0; c < 7; c
   SB[((a * 7 + b) * 7 + c) * 5 + w] = m;
 }
 
-function costOf(res) { const need = new Uint8Array(7); for (const r of res) need[RES.indexOf(r)]++; return { need, mask: bits(res) }; }
+function costOf(res) { const need = new Uint8Array(7); for (const r of res) need[RES.indexOf(r)]++; const ls = [0, 1, 2, 3, 4, 5, 6].filter((q) => need[q]); return { ls: Uint8Array.from(ls), ct: Uint8Array.from(ls, (q) => need[q]), mask: bits(res) }; }
 const cache = {};
 // static tables of one edition
 function tables(ed) {
@@ -36,9 +36,9 @@ function tables(ed) {
   const T = { ed, D, C: L.length, N: names.length, id: L.map((c) => c.id), idx: {}, card: [] };
   L.forEach((c, i) => { T.idx[c.id] = i; });
   T.card = L.map((c, i) => {
-    const e = c.e, { need, mask } = costOf(c.res);
+    const e = c.e;
     const units = !e.prod ? [] : e.prod.includes('/') ? [bits(e.prod.replace(/\//g, ''))] : e.prod.split('').map(bits);
-    return { i, name: names.indexOf(c.name), age: c.age, col: COL.indexOf(c.color), coin: c.coin, need, mask, from: c.from.map((n) => names.indexOf(n)), to: c.to.length,
+    return { i, name: names.indexOf(c.name), age: c.age, col: COL.indexOf(c.color), coin: c.coin, ...costOf(c.res), from: c.from.map((n) => names.indexOf(n)), to: c.to.length,
       units, trad: c.color === 'brown' || c.color === 'grey', vp: e.vp || 0, sh: e.sh || 0, sci: e.sci ? SCI.indexOf(e.sci) : -1, wild: e.wild ? 1 : 0, coins: e.coins || 0,
       trade: e.trade ? { L: e.trade.raw ? e.trade.raw.includes('L') : e.trade.man.includes('L'), R: e.trade.raw ? e.trade.raw.includes('R') : e.trade.man.includes('R'), raw: !!e.trade.raw } : null,
       per: e.per ? e.per.map((p) => ({ of: p.of === 'stage' ? 7 : p.of === 'defeat' ? 8 : COL.indexOf(p.of), S: p.who.includes('S'), N: p.who.includes('N'), coin: p.coin || 0, vp: p.vp || 0 })) : null,
@@ -176,7 +176,7 @@ class Acts { constructor() { this.k = new Uint8Array(7); this.i = new Uint8Array
 
 // ------------------------------------------------------------------ the cheapest payment, the site's first choice
 let PL = 0, PR = 0, bT = 0, bD = 0, gn = 0, nn = 0, curL = 0, curR = 0, curM = 0;
-const gm = new Uint8Array(40), gc = new Uint8Array(40), go = new Uint8Array(40), NEED = new Uint8Array(16), rem = new Int8Array(7), fl = new Uint8Array(7);
+const gm = new Uint8Array(40), gc = new Uint8Array(40), go = new Uint8Array(40), NEED = new Uint8Array(16), fl = new Uint8Array(7);
 function dfs(i, minG, l, r) {
   const t = l + r; if (t > bT) return; const d = l > r ? l - r : r - l; if (t === bT && d >= bD) return;
   if (i === nn) { bT = t; bD = d; PL = l; PR = r; return; }
@@ -189,23 +189,27 @@ function dfs(i, minG, l, r) {
   }
 }
 function group(m, o, from) { for (let k = from; k < gn; k++) if (gm[k] === m && go[k] === o) { gc[k]++; return; } gm[gn] = m; gc[gn] = 1; go[gn++] = o; }
-// can seat p cover this cost with at most `money` coins for the neighbours? Leaves the coins in PL, PR.
-function pay(S, p, need, mask, money) {
-  PL = 0; PR = 0; if (!mask) return true;
-  const P7 = p * 7, l = S.left(p), r = S.right(p), L7 = l * 7, R7 = r * 7; let miss = 0, flex = 0;
-  const fn = S.ownN[p]; fl.fill(0);
-  for (let i = 0; i < fn; i++) { const m = S.ownFlex[p * OWNF + i] & mask; if (m) { if (POP[m] === 1) fl[LOW[m]]++; else flex++; } }
-  for (let q = 0; q < 7; q++) { const x = need[q] - S.ownFix[P7 + q] - fl[q]; rem[q] = x; if (need[q] && x > 0) miss += x; }
+// can seat p cover this cost (a card or a stage) with at most `money` coins for the neighbours? Leaves the coins in PL, PR.
+function pay(S, p, k, money) {
+  PL = 0; PR = 0; const ls = k.ls, ct = k.ct, N = ls.length, P7 = p * 7, l = S.left(p), r = S.right(p), L7 = l * 7, R7 = r * 7; let miss = 0;
+  for (let i = 0; i < N; i++) { // most questions end here: everything at home, or not to be had at all
+    const q = ls[i], x = ct[i] - S.ownFix[P7 + q];
+    if (x > 0) { if (x > S.ownCnt[P7 + q] - S.ownFix[P7 + q] + S.trCnt[L7 + q] + S.trCnt[R7 + q]) return false; miss += x; }
+  }
   if (!miss) return true;
-  for (let q = 0; q < 7; q++) if (need[q] && rem[q] > 0 && rem[q] > S.ownCnt[P7 + q] - S.ownFix[P7 + q] - fl[q] + S.trCnt[L7 + q] + S.trCnt[R7 + q]) return false;
-  if (miss - flex > money) return false;
-  nn = 0; for (let q = 0; q < 7; q++) if (need[q]) for (let k = 0; k < rem[q]; k++) NEED[nn++] = q;
+  const fn = S.ownN[p], mask = k.mask; if (miss - fn > money) return false;
+  let flex = 0; fl.fill(0); miss = 0;
+  for (let i = 0; i < fn; i++) { const m = S.ownFlex[p * OWNF + i] & mask; if (m) { if (POP[m] === 1) fl[LOW[m]]++; else flex++; } }
+  nn = 0;
+  for (let i = 0; i < N; i++) { const q = ls[i]; for (let x = ct[i] - S.ownFix[P7 + q] - fl[q]; x > 0; x--) NEED[nn++] = q; }
+  if (!nn) return true;
+  if (nn - flex > money) return false;
   gn = 0;
   if (flex) for (let len = 2; len <= 4; len++) for (let i = 0; i < fn; i++) { const m = S.ownFlex[p * OWNF + i] & mask; if (m && POP[m] === len) group(m, 0, 0); }
   const g0 = gn;
   for (let side = 1; side <= 2; side++) {
     const j = side === 1 ? l : r, J7 = j * 7;
-    for (let q = 0; q < 7; q++) if (need[q] && S.trFix[J7 + q]) { gm[gn] = 1 << q; gc[gn] = S.trFix[J7 + q]; go[gn++] = side; }
+    for (let i = 0; i < N; i++) { const q = ls[i]; if (!S.trFix[J7 + q]) continue; gm[gn] = 1 << q; gc[gn] = S.trFix[J7 + q]; go[gn++] = side; }
     for (let i = 0; i < S.trN[j]; i++) { const m = S.trFlex[j * TRF + i] & mask; if (m && POP[m] === 1) group(m, side, g0); }
   }
   for (let side = 1; side <= 2; side++) { const j = side === 1 ? l : r; for (let i = 0; i < S.trN[j]; i++) { const m = S.trFlex[j * TRF + i] & mask; if (POP[m] === 2) group(m, side, g0); } }
@@ -220,10 +224,10 @@ function buildCost(S, p, c) {
   for (let i = 0; i < k.from.length; i++) if (S.name[N + k.from[i]]) return true;
   const f = S.flag[p];
   if (f & (F_COLOR | F_FIRST | F_LAST)) { if (f & F_COLOR && !S.col[p * 7 + k.col]) return true; if (f & F_FIRST && S.turn === 1 && S.phase === PICK) return true; if (f & F_LAST && S.turn === 6 && S.phase === PICK) return true; }
-  if (k.coin > S.coins[p] || !pay(S, p, k.need, k.mask, S.coins[p] - k.coin)) return false;
+  if (k.coin > S.coins[p] || !pay(S, p, k, S.coins[p] - k.coin)) return false;
   BC = k.coin; return true;
 }
-function stageCost(S, p) { const s = S.W[p][S.stages[p]]; return !!s && pay(S, p, s.need, s.mask, S.coins[p]); }
+function stageCost(S, p) { const s = S.W[p][S.stages[p]]; return !!s && pay(S, p, s, S.coins[p]); }
 
 // ------------------------------------------------------------------ Hard (js/bots.js), same numbers
 function prodValue(S, p, k, W) {
@@ -312,7 +316,7 @@ function hard(S, p, A, W = HARD, list) {
   let bv = -1e9, stV = 0, stOk = stageCost(S, p), stL = PL, stR = PR;
   if (stOk) { const s = S.W[p][S.stages[p]]; stV = ex && !s.sh && !s.discard ? exactStage(S, p, base) + s.coins / 3 + W.stageBias : stageValue(S, p, W); stV -= (stL + stR) * cv + (stL + stR) * W.pay; }
   const sellV = 3 * cv - W.sellPen, olyOk = S.flag[p] & F_AGE && S.oly[p] !== S.age;
-  const put = (k, i, c, L, R, coin, v) => { if (list) list.push({ k, i, c, L, R, coin, v }); if (v > bv) { bv = v; A.k[p] = k; A.i[p] = i; A.c[p] = c; A.L[p] = L; A.R[p] = R; A.coin[p] = coin; } };
+  const put = (k, i, c, L, R, coin, v) => { if (W.noise) v += (W.rand() - 0.5) * 2 * W.noise; if (list) list.push({ k, i, c, L, R, coin, v }); if (v > bv) { bv = v; A.k[p] = k; A.i[p] = i; A.c[p] = c; A.L[p] = L; A.R[p] = R; A.coin[p] = coin; } };
   for (let i = 0; i < hn; i++) {
     const c = S.hand[o + i]; let hate = 0;
     if (W.hate && hn > 1) { if (buildCost(S, nxt, c)) { const cost = BC + PL + PR; hate = W.hate * Math.max(0, cardValue(S, nxt, c, W) - cost * 0.33); } }

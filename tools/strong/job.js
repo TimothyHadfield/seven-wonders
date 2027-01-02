@@ -21,17 +21,26 @@ const STEPS = {
     ['four times the thinking (12x64), among halving-12x16', S.halving(12, 64), MAIN[1], 4, 75],
     ['a quarter of the thinking (12x4), among halving-12x16', S.halving(12, 4), MAIN[1], 4, 75],
   ] },
+  // the screen's wins among Hards looked too good: is it a peek, or is it that Hard can be predicted to the card?
+  screentwo: { parts: 4, seed: 200000, minutes: 40, matches: [
+    ['among Hards, hidden cards drawn again after each choice', MAIN[1], A.hardPlayer, 4, 60, { late: true }],
+    ['among Hards, hidden cards drawn again after each choice', MAIN[1], A.hardPlayer, 3, 60, { late: true }],
+    ['one halving-12x16 among shaky Hards', MAIN[1], A.noisyPlayer(0.5), 4, 100],
+    ['one halving-12x16 among shaky Hards', MAIN[1], A.noisyPlayer(0.5), 3, 100],
+    ['one shaky Hard among Hards', A.noisyPlayer(0.5), A.hardPlayer, 4, 1000],
+    ['imagines shaky rivals, among halving-12x16', S.halving(12, 16, 'soft', false, 0.5), MAIN[1], 4, 100],
+  ] },
 };
 const step = () => process.env.RUN_STEP || JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/strong-run.json'), 'utf8')).step;
 const clock = () => ({ ms: 0, n: 0, max: 0 }), label = (m) => `${m[0]} (${m[3]} players)`;
 
 // one process: its share of the seeds; it stops at the time limit, whatever the scores are
 function child(name, slot, slots) {
-  const o = STEPS[name], M = o.matches.map((m) => (SMALL ? [...m.slice(0, 4), slots] : m)), t0 = Date.now(), rows = {}, one = {}, field = {};
+  const o = STEPS[name], M = o.matches.map((m) => (SMALL ? [...m.slice(0, 4), slots, m[5]] : m)), t0 = Date.now(), rows = {}, one = {}, field = {};
   for (const m of M) { const k = label(m); rows[k] = []; one[k] = clock(); field[k] = clock(); }
   for (let i = slot; i < Math.max(...M.map((m) => m[4])); i += slots) for (const m of M) {
     if (i >= m[4] || Date.now() - t0 > o.minutes * 60000) continue;
-    const k = label(m); rows[k].push([i, ...A.table(m[1], m[2], m[3], (SMALL ? 50000000 : 0) + o.seed + i, { time: one[k], timeField: field[k] })]);
+    const k = label(m); rows[k].push([i, ...A.table(m[1], m[2], m[3], (SMALL ? 50000000 : 0) + o.seed + i, { ...m[5], time: one[k], timeField: field[k] })]);
   }
   fs.mkdirSync('out', { recursive: true }); fs.writeFileSync(`out/${name}-${slot}.json`, JSON.stringify({ name, rows, one, field, want: M.map((m) => [label(m), m[3], m[4]]), minutes: (Date.now() - t0) / 60000 }));
 }
