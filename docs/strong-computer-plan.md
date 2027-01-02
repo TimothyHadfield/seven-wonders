@@ -16,7 +16,7 @@ Branch `strong-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/
 | Look-ahead screen 2 | run 53303948593 | done, read once: **87.8% (4 players) and 93.7% (3 players) among rivals it can't predict**; imagining shaky rivals is better still |
 | The box: is it a peek? | run 53305342939 | done, read once: no, it wins the same with nothing but a line of text |
 | Auditor | 2027-01-02 | **GO WITH CHANGES** for page work and pilot, accepted by the lead; no cheating found. The changes are in "The auditor's changes" and in the pilot below |
-| The site form's own run | step `site`, branch `strong-run/site` | bars fixed below; see "Result of the site form's run" once read |
+| The site form's own run | run 53306534234 | done, read once: **every bar passed** (below) |
 | The page | branch `expert-level`, worktree `wt/sevenwonders-expert` | being built: level "Expert" above Hard, at first 3-4 players, 1st edition |
 | Training pilot | first step only (Hard's weights fitted to the look-ahead) | starts after the site form's run is read |
 
@@ -155,6 +155,25 @@ Styles (`STYLES` in `arena.js`): `medium` = the site's Medium; `science`, `milit
 | among shaky Hards, 2nd edition, random sides | 4 | 400 | opens the 2nd edition if above **40%** (1.6 x 25) |
 
 A missed bar closes only its own row, except the first three kinds: those are the level itself, so a miss there is reported before the page goes anywhere.
+
+### Result of the site form's run (run 53306534234, read once 2027-01-02, 0.25 job-hours): every bar passed
+| Row | Players | Games | Wins (fair) | 95% | Hard in the same seats | Points over the others |
+|---|---|---|---|---|---|---|
+| among medium | 4 | 400 | **84.5%** (25) | 80.5 to 88.5 | 68.0%, so **+16.5** | +14.4 |
+| among science | 4 | 400 | **85.0%** | 81.3 to 88.7 | 36.6%, +48.4 | +13.0 |
+| among military | 4 | 400 | **61.8%** | 57.0 to 66.5 | 24.5%, +37.3 | +7.1 |
+| among civilian | 4 | 400 | **85.8%** | 82.2 to 89.3 | 38.1%, +47.7 | +12.1 |
+| wrong model, among Hards | 4 | 400 | **70.1%** | 65.6 to 74.7 | | +8.5 |
+| among shaky Hards | 3 | 300 | **96.7%** (33.3) | 94.7 to 98.6 | | +14.9 |
+| among shaky Hards | 5 | 500 | **60.1%** (20) | 56.4 to 63.8 | | +7.9 |
+| among shaky Hards | 7 | 700 | **38.9%** (14.3) | 35.2 to 42.5 | | +5.9 |
+| among shaky Hards, 2nd edition | 4 | 400 | **77.6%** (25) | 73.7 to 81.5 | | +9.9 |
+
+Read with care:
+- The Medium row clears its 15 points by only 1.5, as a plain difference; the interval of that difference was not worked out. (Hard already wins 68% there, so there is little room above it.)
+- Military players are the hardest rivals. A wrong picture of the rivals costs a lot, but it stays far above a fair share.
+- **Not played:** the site form among shaky Hards with 4 players, and any table with 6 players.
+- About 50 ms a move on GitHub, slowest 226 (333 once).
 
 ## The training pilot (only its first step is approved for now)
 **First step (3 job-hours):** fit Hard's weights to the look-ahead's own picks and use the fitted weights in its playouts. Kept if its lower bound among look-aheads is above 25%. Details and seeds are added here before its games.
