@@ -66,12 +66,14 @@ test('the page\'s view does not change when hidden cards do', () => {
   return `${q} views; a planted leak is caught ${caught} times`;
 });
 test('Hard and the look-ahead never use hidden cards', () => {
-  const out = []; for (const [nm, p, o] of [['Hard', A.hardPlayer, { games: 8 }], ['look-ahead', S.halving(6, 2), { games: 8 }], ['look-ahead, 7 players, 2nd edition', S.halving(6, 2), { games: 7, n: 7, ed: 2 }]]) { const h = honest(p, o); assert(h.asked > 100 && h.changed === 0 && h.leaks === 0, nm + JSON.stringify(h)); out.push(`${nm} 0 of ${h.asked}`); } return out.join(', ');
+  const out = []; for (const [nm, p, o] of [['Hard', A.hardPlayer, { games: 8 }], ['look-ahead', S.halving(6, 2), { games: 8 }], ['look-ahead, 7 players, 2nd edition', S.halving(6, 2), { games: 7, n: 7, ed: 2 }]]) { const h = honest(p, o); assert(h.asked > 100 && h.changed === 0 && h.leaks === 0 && h.told === 0, nm + JSON.stringify(h)); out.push(`${nm} 0 of ${h.asked}`); } return out.join(', ');
 });
 test('planted cheats are caught', () => {
   const out = []; for (const k in cheats) { const h = honest(cheats[k], { games: 4 }); assert(h.changed > 5, k + JSON.stringify(h)); out.push(`${k}: ${h.changed} of ${h.asked}`); }
   const real = Info.prototype.saw; Info.prototype.saw = function (a, t, rows) { real.call(this, a, t, rows.map((x) => x && (x.kind >= 2 ? { ...x, card: 3 } : x))); }; let h; try { h = honest(A.hardPlayer, { games: 4 }); } finally { Info.prototype.saw = real; } assert(h.leaks > 0); out.push(`tells which card was sold: ${h.leaks}`);
+  for (const k of ['disc', 'deck', 'hand']) { const sloppy = (S, ...a) => { const q = A.ask(S, ...a); q.S[k].set(S[k]); return q; }, x = honest(A.hardPlayer, { games: 4, build: sloppy }); assert(x.told > 5, k + JSON.stringify(x)); out.push(`forgets to hide ${k}: ${x.told}`); }
   return out.join(', ');
 });
 test('the same seed gives the same game', () => { const p = S.halving(6, 2), g = () => JSON.stringify(A.game([p, A.hardPlayer, p, A.hardPlayer], 11)); assert.strictEqual(g(), g()); });
+test('alone in its box, with text only, the look-ahead still plays and gives the same kind of answers', () => { const p = A.isolated((X) => X.halving(6, 2)); let q = 0; A.game([p, A.hardPlayer, A.hardPlayer, A.hardPlayer], 12, { watch: (x) => { if (!x.seat) q++; } }); assert(q >= 18); return q + ' questions'; });
 console.log(`${n} passed, ${bad} failed`); if (bad) process.exitCode = 1;

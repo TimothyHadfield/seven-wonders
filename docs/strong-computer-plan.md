@@ -93,3 +93,19 @@ All three bars passed, `soft` stays. **But rows 1 and 2 were too good to believe
 | B | among **shaky Hards**: the site's own noise (0.5) on Hard's numbers, a different pick 19% of the time | 400 + 300 | The honest figure against a rival that can't be predicted. Same bars: lower bound above 40% / 45%. This is the number to quote, not rows 1 and 2 |
 | C | one shaky Hard among Hards | 4,000 | How much weaker the noise makes it, to read B fairly |
 | D | a look-ahead that imagines shaky rivals, among halving-12x16 | 400 | Replaces the plain one if its lower bound is above 25% |
+
+### Result (run 53303948593, read once 2027-01-02, 0.34 job-hours)
+| | Match | Wins (fair) | 95% | Points over the others |
+|---|---|---|---|---|
+| A | redrawn, 4 players | 84.6% (25) | 80.2 to 89.0 | +12.1 ± 1.0 |
+| A | redrawn, 3 players | 95.6% (33.3) | 92.7 to 98.4 | +15.6 ± 1.0 |
+| B | **among shaky Hards, 4 players** | **87.8%** (25) | 84.4 to 91.1 | +12.5 |
+| B | **among shaky Hards, 3 players** | **93.7%** (33.3) | 91.1 to 96.2 | +14.7 |
+| C | one shaky Hard among Hards, 4 players | 23.4% (25) | 22.3 to 24.6 | -0.6 (so it is nearly as strong as Hard) |
+| D | **imagines shaky rivals**, among halving-12x16 | **32.4%** (25) | 28.2 to 36.6 | +1.2 |
+
+B passes both bars. D passes: **`halving-12x16-shaky` is now the best look-ahead.**
+A stayed inside its 10 points (9.2 and 4.4), but 2.2 points a game is a real drop, so it was followed up:
+- **The redraw is not neutral by itself** (`node tools/strong/redraw.js`, 9,000 and 12,000 games): a plain Hard, which has no memory and can't peek, also loses 0.6 ± 0.2 points and 2 to 3% of its wins in the redrawn seat. That explains part of the 2.2, not all.
+- **The honesty check had a hole:** it asked the player the same question again, so a match hall that forgets to hide something would have gone unnoticed. Now the question is rebuilt from the swapped cards and must be the same text, to the letter. It is, and three planted "forgot to hide" faults are caught.
+- **The box** (step `box`, seeds 200000+ as in A, without the redraw): the player has its own copy of the code, gets one line of text and answers with one line, with random numbers unrelated to the game. Fixed before the games: if it wins like rows 1 and 2 (lower bound above 80% with 4 players and 90% with 3), the strength is in that text, and the text holds nothing hidden. If it doesn't, there is a leak and nothing above counts.

@@ -81,4 +81,20 @@ function summary(rows, n) {
   const [w, wi] = st(0), [d, di] = st(1), [a] = st(2), f = (x) => +(100 * x).toFixed(1);
   return { games: N * n, win: f(w), lo: f(w - wi), hi: f(w + wi), points: +d.toFixed(2), pointsCi: +di.toFixed(2), ahead: f(a) };
 }
-module.exports = { game, table, summary, stream, hardPlayer, noisyPlayer, pickOf };
+// A player in total isolation: its own copy of the code, one line of text in, one line of text out, random numbers that have
+// nothing to do with the game's seed. Whatever it knows is in that text.
+function isolated(make) {
+  const own = {}, Module = require('module'), path = require('path');
+  for (const k of Object.keys(require.cache)) if (path.dirname(k) === __dirname) { own[k] = require.cache[k]; delete require.cache[k]; }
+  const X = require('./search.js'), I = require('./info.js'), G = require('./fast.js');
+  for (const k of Object.keys(require.cache)) if (path.dirname(k) === __dirname) delete require.cache[k]; Object.assign(require.cache, own); void Module;
+  const player = make(X), r = G.rng(require('crypto').randomBytes(4).readUInt32LE());
+  const inside = (text) => { const m = JSON.parse(text), T = G.tables(m.ed), S = new G.State(T, m.n); S.all.set(m.all); S.W = m.wonders.map(([w, s]) => T.wonder[w][s]); Object.assign(S, m.at); const info = Object.assign(new I.Info(T, m.n, m.seat), m.info); return JSON.stringify(player({ S, info, kind: m.kind, seat: m.seat, done: m.done, ended: m.ended, n: m.n, age: m.at.age, hand: m.hand, pile: m.pile }, r)); };
+  return (q) => JSON.parse(inside(text(q)));
+}
+// a question as text: everything a player is told
+function text(q) {
+  const { S, info } = q, T = S.T, name = (w) => { for (const k in T.wonder) for (const s of ['A', 'B']) if (T.wonder[k][s] === w) return [k, s]; };
+  return JSON.stringify({ ed: T.ed, n: S.n, all: Array.from(S.all), wonders: S.W.map(name), at: { age: S.age, turn: S.turn, phase: S.phase, who: S.who, dn: S.dn, after: S.after }, kind: q.kind, seat: q.seat, done: q.done, ended: q.ended, hand: q.hand, pile: q.pile, info: { hands: info.hands, acts: info.acts, mine: info.mine, taken: info.taken, pile: info.pile, pileAt: info.pileAt } });
+}
+module.exports = { ask, text, isolated, game, table, summary, stream, hardPlayer, noisyPlayer, pickOf };

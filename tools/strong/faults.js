@@ -3,10 +3,11 @@
 // that fits what the seat knows. An honest player gets the same question, so it must give the same answer.
 'use strict';
 const F = require('./fast.js'), A = require('./arena.js'), { fill } = require('./info.js'), X = require('./search.js');
-const key = (q) => JSON.stringify([Array.from(q.S.all), q.S.age, q.S.turn, q.S.phase, q.S.dn, q.hand, q.pile, q.info]);
+const key = A.text;
 
-function honest(player, { games = 2, n = 4, ed = 1, others = A.hardPlayer, every = 1 } = {}) {
-  let asked = 0, changed = 0, leaks = 0;
+// told = how often the question itself (its text, rebuilt by `build` from the swapped world) was not the same: a leak in the match hall
+function honest(player, { games = 2, n = 4, ed = 1, others = A.hardPlayer, every = 1, build = A.ask } = {}) {
+  let asked = 0, changed = 0, leaks = 0, told = 0;
   for (let g = 0; g < games; g++) {
     let k = 0; const ps = Array(n).fill(others); ps[g % n] = player;
     A.game(ps, 31000 + g, { ed, watch: (q, S) => {
@@ -16,11 +17,12 @@ function honest(player, { games = 2, n = 4, ed = 1, others = A.hardPlayer, every
       for (let t = 0; t < 3; t++) {
         const S2 = fill(S.clone(), q.info.prepare(q.age, q.done, q.ended), A.stream(7000 + k, t)); if (q.hand) S2.hand.set(q.hand, S2.org(q.seat) * 7); S2.phase = S.phase; S2.who = S.who;
         if (say(S2) !== first) diff = true;
+        if (q.kind !== 'discard' && key(build(S2, q.seat, q.kind, q.info, q.done, q.ended)) !== key(build(S, q.seat, q.kind, q.info, q.done, q.ended))) told++;   // (the pile a seat is shown is its to know)
       }
       if (key(q) !== before) throw new Error('the player changed its question'); if (diff) changed++;
     } });
   }
-  return { asked, changed, leaks };
+  return { asked, changed, leaks, told };
 }
 // --- the cheats
 const withTruth = (edit) => { const f = (q, r, truth) => { // plain look-ahead in worlds that `edit` corrects with the truth

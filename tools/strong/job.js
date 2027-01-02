@@ -30,6 +30,11 @@ const STEPS = {
     ['one shaky Hard among Hards', A.noisyPlayer(0.5), A.hardPlayer, 4, 1000],
     ['imagines shaky rivals, among halving-12x16', S.halving(12, 16, 'soft', false, 0.5), MAIN[1], 4, 100],
   ] },
+  // the drop in screentwo's first two rows: the same seeds without the redraw, the player alone in a box with text only
+  box: { parts: 2, seed: 200000, minutes: 30, matches: [
+    ['in a box, among Hards', A.isolated((X) => X.halving(12, 16)), A.hardPlayer, 4, 60],
+    ['in a box, among Hards', A.isolated((X) => X.halving(12, 16)), A.hardPlayer, 3, 60],
+  ] },
 };
 const step = () => process.env.RUN_STEP || JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/strong-run.json'), 'utf8')).step;
 const clock = () => ({ ms: 0, n: 0, max: 0 }), label = (m) => `${m[0]} (${m[3]} players)`;
