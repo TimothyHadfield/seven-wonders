@@ -61,7 +61,7 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
     await p.goto(URL_); await boot(); await p.evaluate(() => navigator.serviceWorker.ready.then(() => 1));
   };
   const t = (s) => `${name}: ${s}`, shot = async (n) => { if (shots) { await p.waitForTimeout(500); await p.screenshot({ path: join(shots, `expert-${n}-${name}.png`) }); } };
-  const until = (f, a) => p.waitForFunction(f, a, { timeout: 60000, polling: 40 }), boot = () => until(() => window.SWApp && document.querySelector('#v-' + SWApp.ui.tab).innerHTML);
+  const until = (f, a) => p.waitForFunction(f, a, { timeout: 60000, polling: 40 }).catch(async (e) => { console.log('     waited in vain, the page:', JSON.stringify(await p.evaluate(() => { const g = window.SWApp && SWApp.store.game, v = g && SWApp.table && SWApp.table.view(); return { act: (document.querySelector('#game .act') || {}).textContent, view: v && [v.age, v.turn, v.phase, v.waiting, !!v.pick], log: g && g.state.log.length, wonder: v && v.players[0].wonder, stuck: g && g.stuck }; }))); throw e; }), boot = () => until(() => window.SWApp && document.querySelector('#v-' + SWApp.ui.tab).innerHTML);
   const st = () => p.evaluate(() => { const g = SWApp.store.game; return { game: !!g, gid: g && g.gid, level: g && g.level, stuck: !!(g && g.stuck), turns: g && g.state.log.length, phase: g && g.state.phase, acts: g && g.acts.length, mine: g && g.acts.filter((a) => a.s === undefined).length, act: (document.querySelector('#game .act') || {}).textContent, made: window.__made, killed: window.__killed, asked: window.__asked.filter((q) => q.m.q).length, losses: window.Profile.stats().losses, games: window.Profile.log().length, open: !!window.Profile.openGame('g') }; });
   const mine = () => p.evaluate(() => { const v = SWApp.table.view(); if (v.phase === 'side') return SWApp.act({ t: 'side', side: 'B' }); if (v.phase === 'discard') return SWApp.act({ t: 'discard', id: v.discardPile[0] }); const h = SWBots.rank(v, 0, v.hand)[0]; return SWApp.act(h.a); });
   const myTurn = () => until(() => { const v = SWApp.table && SWApp.table.view(); return !v || v.phase === 'over' || (v.waiting.includes(0) && !v.pick); });
@@ -84,6 +84,7 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   await p.evaluate(() => { window.__was = [SWExpert.OPEN[1], SWExpert.OPEN[2]]; SWExpert.OPEN[1] = [3, 4]; SWExpert.OPEN[2] = []; }); await p.click('[data-set="level"] [data-v="expert"]'); o = await off(); await tab('settings'); const o2 = await set(); await tab('play'); ok(t('a shorter list switches 5-7 players and the 2nd edition off'), o.n === '5,6,7' && o.note === 1 && o2.ed === '2' && o2.notes === 2, { o, o2 }); await p.evaluate(() => { [SWExpert.OPEN[1], SWExpert.OPEN[2]] = window.__was; SWApp.store.settings.level = 'hard'; }); await tab('odds'); await tab('play'); await p.click('[data-set="level"] [data-v="expert"]');
 
   // 2. a game, started with the button
+  if (process.env.WONDER) await p.evaluate((w) => { const s = SWApp.store.settings; s.wonder = w; s.sides = 'B'; }, process.env.WONDER);   // a wonder with a turn of its own
   await p.click('[data-start]'); await until(() => SWApp.store.game && SWApp.store.game.level === 'expert');
   await p.evaluate(() => { let last = performance.now(); window.__gap = 0; setInterval(() => { const n = performance.now(); window.__gap = Math.max(window.__gap, n - last); last = n; }, 10); });
   await settled(); let z = await st(); ok(t('all Experts have picked while I am still choosing'), z.turns === 0 && z.asked === 3 && z.made === 1, { asked: z.asked }); await shot('game'); await p.evaluate(() => { window.__gap = 0; });   // a screenshot stops the page too
@@ -108,6 +109,8 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   a = await hold(); await deal({ level: 'expert', n: 3, seed: 5 }); z = await st(); await p.waitForTimeout(1900); ok(t('a new game while it thinks: the old thought never lands in it'), z.gid !== a.gid && (await st()).turns === 0);
   // out of sight: it doesn't start, and carries on when the page is back
   await p.evaluate(() => { window.__slow = 0; window.__hid = true; Object.defineProperty(document, 'hidden', { configurable: true, get: () => window.__hid }); }); await settled(); const n0 = (await st()).asked; await mine(); await p.waitForTimeout(500); const n1 = (await st()).asked; await p.evaluate(() => { window.__hid = false; document.dispatchEvent(new Event('visibilitychange')); }); await settled(); z = await st(); ok(t('out of sight it starts nothing new, back in sight it goes on'), n1 === n0 && z.asked > n0, { n0, n1, now: z.asked }); await p.evaluate(() => { delete document.hidden; });
+
+  if (process.env.WONDER) { ok(t('no page errors'), !errs.length, errs.slice(0, 5)); await b.close(); continue; }
 
   // 3b. the other tables: whole games, every message checked
   for (const [n, ed] of [[5, 1], [6, 1], [7, 1], [3, 2], [4, 2], [7, 2]]) {
