@@ -45,6 +45,11 @@ const STEPS = {
     ['site form among shaky Hards', SITE, A.noisyPlayer(0.5), 7, 100],
     ['site form among shaky Hards, 2nd edition', SITE, A.noisyPlayer(0.5), 4, 100, { ed: 2 }],
   ] },
+  // military players were the site form's hardest rivals: does one of them get anywhere at a table of three Experts?
+  military: { parts: 2, seed: 310000, minutes: 20, matches: [
+    ['one military player among site forms', A.weighted(A.STYLES.military), SITE, 4, 100],
+    ['one Hard among site forms', A.hardPlayer, SITE, 4, 100],
+  ] },
 };
 const step = () => process.env.RUN_STEP || JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/strong-run.json'), 'utf8')).step;
 const clock = () => ({ ms: 0, n: 0, max: 0 }), label = (m) => `${m[0]} (${m[3]} players)`;

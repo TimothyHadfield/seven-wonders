@@ -175,6 +175,15 @@ Read with care:
 - **Not played:** the site form among shaky Hards with 4 players, and any table with 6 players.
 - About 50 ms a move on GitHub, slowest 226 (333 once).
 
+**Auditor, 2027-01-02:** recomputed, all 13 rows hold. The page opens for 3-7 players and both editions (6 players without a run of its own).
+
+## Military players among Experts, fixed BEFORE the games
+Step `military`, 4 players, 1st edition, seeds 310000-310099, 400 games a row, one read, about 0.2 job-hours. It doesn't block the page.
+| Row | Bar |
+|---|---|
+| one military player among three site forms | upper 95% bound below **20%** (fair 25) |
+| one Hard among three site forms | no bar, for comparison |
+
 ## The training pilot (only its first step is approved for now)
 **First step (3 job-hours):** fit Hard's weights to the look-ahead's own picks and use the fitted weights in its playouts. Kept if its lower bound among look-aheads is above 25%. Details and seeds are added here before its games.
 **Auditor's changes to the rest:** the stop after round 3 is 20% among look-aheads, and a lower bound above 25% against round 0. Practice rivals play mixed styles. The final must also be no worse than the look-ahead against the styles. At most 6 jobs at once, 40 job-hours, 70% training. Where the text below says something else, this line counts.
