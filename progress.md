@@ -1,6 +1,7 @@
 # 7 Wonders Lab — progress
 
 ## START HERE
+2027-01-02 (app.js v26, pwa 28): **new top level "Expert"**, 3-7 players, both editions, no Leaders, not online, the Daily stays on Hard. It looks ahead in its own worker and is told only what its seat may know. How it works, strength, time and tests: `docs/expert-level.md`. Not on a real iPhone.
 2027-01-01: shared kits updated (`online.js` e980ca45, profile 2.5.2, fx 1.0.4). In `js/app.js`: a room the kit still remembers is kept after a reload without internet (`kitRoom()`); Back while still asking a host stops asking, with no message, and the form is free again (`net.snap = null` on leaving). Checked with two headless WebKit phones on the Firebase emulator: join and leave, reload without internet, host reload right after a friend's move. Not on a real iPhone.
 Read order: this file → CLAUDE.md → docs/rules-check.md → docs/ideas.md → chat.md.
 2026-12-14 (app.js v17, pwa 17): **game log + challenge games** (profile kit 2.0, copied unchanged). `logSync()` in `js/app.js` runs on every `renderPlay()`; names and per-game numbers are `LOG`/`details` in `js/swprofile.js`. A challenge game has no Undo, hint, card values or odds. Online games are now logged (not rated); not checked on live Firebase. Test: `node tests/challenge-ui.mjs <url> <outDir>`.

@@ -23,4 +23,7 @@ shared module in `../_online/`. Read `progress.md` first.
 - Strength: `node tools/measure-levels.js 400 3,4,5,7 1 --json` (~10 min); put the numbers in `STRENGTH_NOTE`
   in `js/app.js`. Hard's weights come from `node tools/tune.js`. Draft table: `node tools/draft-stats.js 300`
   rewrites `js/draft-data.js`.
+- **Expert level** (`js/expert*.js`): read `docs/expert-level.md` first. Its rules are a second copy of the engine and of Hard, so
+  a change in `engine.js`, `cards.js` or `bots.js` must be made there too. Tests: `node tests/expert.test.js`, and push a branch
+  `expert-check/<name>` for everything on GitHub.
 - Tim's global rules apply: $0, no permission prompts, explicit `git add` paths, nothing inside `.claude` folders.

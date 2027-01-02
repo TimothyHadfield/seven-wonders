@@ -10,15 +10,16 @@
   // Elo of each level from tools/ladder.js (one computer among the others, 3 and 4 players, 1st edition, 2026-10-27):
   // p = the share of opponents it finished ahead of; difference = 400·log10(p / (1 − p)), rounded to 10, Easy = 1200.
   // Measured: Medium ahead of 83% of Easys (+280), Hard ahead of 82% of Mediums (+270) and 96% of Easys (+550).
-  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1200 }, { id: 'medium', name: 'Medium', rating: 1480 }, { id: 'hard', name: 'Hard', rating: 1750 }];
-  const RANK = { easy: 0, medium: 1, hard: 2 };
+  // Expert: ahead of 97% of Hards with 3 players (2027-01-02, docs/expert-level.md), that is +620, capped at +400.
+  const LEVELS = [{ id: 'easy', name: 'Easy', rating: 1200 }, { id: 'medium', name: 'Medium', rating: 1480 }, { id: 'hard', name: 'Hard', rating: 1750 }, { id: 'expert', name: 'Expert', rating: 2150 }];
+  const RANK = { easy: 0, medium: 1, hard: 2, expert: 3 };
 
   const won = c => !!(c.last && c.last.won);
   const ex = c => (c.last && c.last.extra) || {};
   const ACH = [
     { id: 'first', title: 'First win', desc: 'Win a game of 7 Wonders', test: c => c.stats.wins >= 1 },
     { id: 'medium', title: 'Rising city', desc: 'Win against Medium computers', test: c => won(c) && RANK[c.last.level] >= 1 },
-    { id: 'hard', title: 'Wonder of the world', desc: 'Win against Hard computers', test: c => won(c) && c.last.level === 'hard' },
+    { id: 'hard', title: 'Wonder of the world', desc: 'Win against Hard computers', test: c => won(c) && RANK[c.last.level] >= 2 },
     { id: 'seven', title: 'Full table', desc: 'Win a 7-player game', test: c => won(c) && ex(c).n >= 7 },
     { id: 'stages', title: 'Master builder', desc: 'Finish every stage of your wonder', test: c => !!ex(c).allStages },
     { id: 'science', title: 'Scholar', desc: 'Score 30 or more from science', test: c => ex(c).science >= 30 },

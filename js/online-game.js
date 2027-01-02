@@ -15,7 +15,7 @@
     // options: {ed: 1|2, sides: 'random'|'choose'|'A'|'B', level: 'easy'|'medium'|'hard', leaders: bool}
     setup(nSeats, options, rng, seats) {
       const o = options || {};
-      const level = LEVELS.indexOf(o.level) >= 0 ? o.level : 'medium';
+      const level = LEVELS.indexOf(o.level) >= 0 ? o.level : o.level === 'expert' ? 'hard' : 'medium';   // the Expert doesn't play online
       const n = Math.max(3, Math.min(7, nSeats | 0));
       const names = [], bots = [];
       for (let i = 0; i < n; i++) {
