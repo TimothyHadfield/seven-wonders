@@ -197,6 +197,8 @@ Step `military`, 4 players, 1st edition, seeds 310000-310099, 400 games a row, o
 | The games, step `fitplay` | the same look-ahead, but everybody in its playouts plays by the fitted numbers (still with the shaky hand). Its 12 candidates stay Hard's. One among three site forms, 300 seeds (330000-330299), 1,200 games | **lower 95% bound above 25%** |
 | | one among three military players, and the site form in the same seats, 500 seeds each (330000-330499), compared seed by seed | **lower 95% bound of the difference above -3 points of wins** |
 
+**The fit (run 53308393928, read once):** 42,166 picks learned from, 13,939 others checked. Log loss on the others **1.495, Hard 1.650**; same first choice 45.6%, Hard 42.2%. So it goes to the games. What changed most: red cards +2.4 points, green -0.7, brown -0.7, purple +0.6, and a neighbour's gain counts half as much.
+
 Both bars must pass, one read, together at most 3 job-hours (*reasoned*: about 1). Then stop and report. The fit sees only 4 players and the 1st edition: if it is kept, other tables need their own games before the page uses it there.
 **Auditor's changes to the rest:** the stop after round 3 is 20% among look-aheads, and a lower bound above 25% against round 0. Practice rivals play mixed styles. The final must also be no worse than the look-ahead against the styles. At most 6 jobs at once, 40 job-hours, 70% training. Where the text below says something else, this line counts.
 
