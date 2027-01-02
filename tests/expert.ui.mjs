@@ -88,9 +88,10 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   await p.click('[data-start]'); await until(() => SWApp.store.game && SWApp.store.game.level === 'expert');
   await p.evaluate(() => { let last = performance.now(); window.__gap = 0; setInterval(() => { const n = performance.now(); window.__gap = Math.max(window.__gap, n - last); last = n; }, 10); });
   await settled(); let z = await st(); ok(t('all Experts have picked while I am still choosing'), z.turns === 0 && z.asked === 3 && z.made === 1, { asked: z.asked }); await shot('game'); await p.evaluate(() => { window.__gap = 0; });   // a screenshot stops the page too
-  for (let i = 0; i < 8; i++) { await myTurn(); await mine(); } await settled(); z = await st();
+  for (let i = 0; i < 20 && (await st()).turns < 8; i++) { await myTurn(); await mine(); } await settled(); z = await st();
   let msgs = await p.evaluate(() => window.__asked.filter((q) => q.m.q)); const found = msgs.flatMap((x) => secrets(x.m, x.st));
-  ok(t('one question a pick, one worker'), z.turns === 8 && new Set(msgs.map((x) => [x.m.q.age, x.m.q.turn, x.m.q.phase, x.m.q.seat].join())).size === msgs.length && z.made === 1, { asked: msgs.length });
+  const own = await p.evaluate(() => SWApp.store.game.acts.filter((a) => a.s !== undefined && a.t !== 'side').length), once = new Set(msgs.map((x) => [x.m.q.age, x.m.q.turn, x.m.q.phase, x.m.q.seat].join())).size;
+  ok(t('one question a pick, one worker'), z.turns >= 8 && once === msgs.length && own === msgs.length && z.made === 1, { asked: msgs.length, different: once, picks: own, workers: z.made, turns: z.turns });
   ok(t('the real messages to the worker hold nothing hidden'), found.length === 0 && msgs.length >= 24, { messages: msgs.length, found: found.slice(0, 5) });
   const leaks = [(m, s) => { m.q.players[0].hand = s.players[0].hand; }, (m, s) => { m.q.next = s.decks[3][0]; }, (m, s) => { m.q.log[0].moves[0] = { s: 0, t: 'sell', id: 'Altar|1' }; }, (m, s) => { m.q.hand = s.players[0].hand; }, (m) => { m.q.players[0].picked = true; }, (m, s) => { m.st = s.seed; }];
   const last = msgs[msgs.length - 1]; ok(t('planted leaks in those messages are noticed'), leaks.every((f) => { const m = JSON.parse(JSON.stringify(last.m)), before = JSON.stringify(m); f(m, last.st); return before !== JSON.stringify(m) && secrets(m, last.st).length > 0; }), leaks.length);
