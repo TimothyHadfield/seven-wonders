@@ -184,8 +184,20 @@ Step `military`, 4 players, 1st edition, seeds 310000-310099, 400 games a row, o
 | one military player among three site forms | upper 95% bound below **20%** (fair 25) |
 | one Hard among three site forms | no bar, for comparison |
 
+**Result (run 53307638007, read once, 0.1 job-hours): passed.** One military player wins **9.1%** (6.3 to 11.9), one Hard 6.8% (4.3 to 9.2). Military is the best of our simple styles against Experts, but it loses clearly.
+
 ## The training pilot (only its first step is approved for now)
-**First step (3 job-hours):** fit Hard's weights to the look-ahead's own picks and use the fitted weights in its playouts. Kept if its lower bound among look-aheads is above 25%. Details and seeds are added here before its games.
+**First step (3 job-hours):** fit Hard's weights to the look-ahead's own picks and use the fitted weights in its playouts. Kept if its lower bound among look-aheads is above 25%. The details, fixed 2027-01-02 BEFORE its games:
+
+| Part | What | Fixed |
+|---|---|---|
+| Games to learn from, step `fitdata` | 4 players, 1st edition, 1,200 games, seeds 320000-321199. Two seats are the site form, the other two are drawn from site form (twice as likely), shaky Hard, Medium, science, military, civilian | about 0.3 job-hours |
+| The fit, `tools/strong/fit.js` | every one of Hard's numbers, a bonus per card colour and a temperature, so that the site form's own picks become most likely. Loosely held at Hard's numbers. Learns from 3 of 4 games, checked on the 4th (seed divisible by 4) | no second fit, no other settings |
+| Is it worth games? | on the games it did not see, its log loss must be lower than Hard's with Hard's own best temperature | if not: stop |
+| The games, step `fitplay` | the same look-ahead, but everybody in its playouts plays by the fitted numbers (still with the shaky hand). Its 12 candidates stay Hard's. One among three site forms, 300 seeds (330000-330299), 1,200 games | **lower 95% bound above 25%** |
+| | one among three military players, and the site form in the same seats, 500 seeds each (330000-330499), compared seed by seed | **lower 95% bound of the difference above -3 points of wins** |
+
+Both bars must pass, one read, together at most 3 job-hours (*reasoned*: about 1). Then stop and report. The fit sees only 4 players and the 1st edition: if it is kept, other tables need their own games before the page uses it there.
 **Auditor's changes to the rest:** the stop after round 3 is 20% among look-aheads, and a lower bound above 25% against round 0. Practice rivals play mixed styles. The final must also be no worse than the look-ahead against the styles. At most 6 jobs at once, 40 job-hours, 70% training. Where the text below says something else, this line counts.
 
 **The question:** does a small net trained on strong games beat `halving-12x16-shaky` at the same thinking time?
