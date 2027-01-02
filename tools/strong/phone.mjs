@@ -15,7 +15,7 @@ await page.evaluate((src) => { const done = {}; window.req = (p) => { const k = 
 const cdp = await page.context().newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +rate });
 for (const n of sizes.split(',').map(Number)) {
   const r = await page.evaluate(([n, mv, fi]) => {
-    const A = window.req('arena.js'), p = window.req('search.js').halving(mv, fi, 'soft', true), all = [];   // the site's form: the same work at every turn
+    const A = window.req('arena.js'), p = window.req('search.js').halving(mv, fi, 'soft', true, 0.5), all = [];   // the site's form: the same work at every turn, shaky rivals
     const timed = (q, rand) => { const t = performance.now(), m = p(q, rand); all.push([performance.now() - t, q.age, q.done + 1]); return m; };
     for (const seed of [77, 78]) A.game([timed, ...Array(n - 1).fill(A.hardPlayer)], seed);
     const top = all.slice().sort((a, b) => b[0] - a[0])[0]; return { mean: all.reduce((s, x) => s + x[0], 0) / all.length, max: top[0], at: `age ${top[1]} turn ${top[2]}` };

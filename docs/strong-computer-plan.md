@@ -12,11 +12,16 @@ Branch `strong-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/
 | Hard measured | laptop | done (below) |
 | Fast copy of the rules, both editions, 3-7 players | `tools/strong/fast.js` | done, equals the site on 90 whole games |
 | What a seat may know, made-up hands, planted cheats | `tools/strong/info.js`, `faults.js` | done, tests pass |
-| Look-ahead screen | branch `strong-run/screen` | bars fixed below, not read yet |
-| Training pilot | not built | waits for the auditor |
+| Look-ahead screen 1 | run 53301228838 | done, read once: all bars passed, but its wins among Hards flatter it |
+| Look-ahead screen 2 | run 53303948593 | done, read once: **87.8% (4 players) and 93.7% (3 players) among rivals it can't predict**; imagining shaky rivals is better still |
+| The box: is it a peek? | run 53305342939 | done, read once: no, it wins the same with nothing but a line of text |
+| Training pilot | planned below, **nothing built** | waits for the auditor |
 | Site | not touched | waits for the auditor and the lead |
 
-Tests: `node tests/strong.test.js` (7, about 35 s).
+**Next step:** an independent auditor reads this file. Nothing else is running. GitHub used so far: 1.2 job-hours of the 5 allowed for the screen.
+**The computer to beat:** `halving(12, 16, 'soft', false, 0.5)` in `tools/strong/search.js`, called `halving-12x16-shaky` here.
+
+Tests: `node tests/strong.test.js` (8, about 45 s). Start a GitHub step: put its name in `.github/strong-run.json`, commit, `git push origin strong-computer:refs/heads/strong-run/<name>` (steps, sizes, seeds: `tools/strong/job.js`).
 
 ## Today's Hard (measured 2027-01-02, `node tools/strong/bench.js site 10`, 1st edition, busy laptop)
 | Players | ms a game (all seats) | ms a move (slowest) | moves |
@@ -45,8 +50,8 @@ One thing is left out on purpose: it does not conclude anything from what is *mi
 
 **How that is enforced**
 1. A player function gets one "question": the public table, its own hand, its own memory. The hidden cards are not in it. The ages to come are shuffled only when they are dealt, from a stream no player can reach.
-2. Honesty check: at each question the hidden cards are swapped for another world that fits; the answer must stay the same. Hard 0 of 147 changed, look-ahead 0 of 149, look-ahead with 7 players in the 2nd edition 0 of 129.
-3. **Planted cheats are caught:** one that sees the other hands (32 of 74 answers changed), one that knows the ages to come (42 of 74), one that reads the next player's hand to spoil it (56 of 72), and a memory that tells which card was sold.
+2. Honesty check: at each question the hidden cards are swapped for another world that fits. The question, rebuilt from the swapped cards, must be the same text, and the answer must stay the same. Hard 0 of 147 changed, look-ahead 0 of 149, look-ahead with 7 players in the 2nd edition 0 of 129.
+3. **Planted cheats are caught:** one that sees the other hands (32 of 74 answers changed), one that knows the ages to come (42 of 74), one that reads the next player's hand to spoil it (56 of 72), a memory that tells which card was sold, and a match hall that forgets to hide the pile, the decks or the hands.
 4. The page's own view (`E.view`) is the same text whatever the hidden cards are (90 views); a planted leak is caught. Today's `decide()` is handed the whole game state and looks away by itself; **the new computer must be handed the view only.**
 5. Made-up worlds: at 3,760 questions in both editions with 3-7 players (Halikarnassos and Babylon always in), the real hands were always possible, pile and hand sizes fitted, and no card appeared more often than printed.
 
@@ -109,3 +114,68 @@ A stayed inside its 10 points (9.2 and 4.4), but 2.2 points a game is a real dro
 - **The redraw is not neutral by itself** (`node tools/strong/redraw.js`, 9,000 and 12,000 games): a plain Hard, which has no memory and can't peek, also loses 0.6 ± 0.2 points and 2 to 3% of its wins in the redrawn seat. That explains part of the 2.2, not all.
 - **The honesty check had a hole:** it asked the player the same question again, so a match hall that forgets to hide something would have gone unnoticed. Now the question is rebuilt from the swapped cards and must be the same text, to the letter. It is, and three planted "forgot to hide" faults are caught.
 - **The box** (step `box`, seeds 200000+ as in A, without the redraw): the player has its own copy of the code, gets one line of text and answers with one line, with random numbers unrelated to the game. Fixed before the games: if it wins like rows 1 and 2 (lower bound above 80% with 4 players and 90% with 3), the strength is in that text, and the text holds nothing hidden. If it doesn't, there is a leak and nothing above counts.
+
+### Result of the box (run 53305342939, read once 2027-01-02, 0.04 job-hours)
+4 players: **94.6%** of 240 games (91.7 to 97.5), +13.6 points. 3 players: **99.4%** of 180 (98.4 to 100), +17.6. Both bars passed: **no leak.**
+So the wins among Hards are real but flattering: Hard is predictable to the card. What the redraw took beyond its own unfairness is *reasoned* to be that prediction (the redraw also changes what the rivals were about to do); it was not measured separately.
+
+## What the results say
+- Far above Hard, also against rivals it can't predict. A player of Hard's strength wins 7.1% of its games at a table of three look-aheads (fair: 25%). That row used the plain version.
+- **More thinking is nearly used up:** four times as much gives 29.8%, and the interval still touches 25. Less costs something: a quarter gives 18.3%.
+- **How the rivals are imagined matters more than how long it thinks:** shaky rivals alone gave 32.4% at about the same time a move (103 ms against 93).
+- So a trained judge that only makes the same look-ahead steadier has little to win here. It must be *right about strong play*, where "everybody plays like Hard to the end" is wrong. That decides the pilot's shape.
+
+## What the site would need (not started)
+| | |
+|---|---|
+| Form | `halving(12, 8, 'soft', true, 0.5)`: half the worlds, and fewer early and at big tables, so no move is much slower than the rest |
+| Longest move, Chrome held to a quarter of the processor (`node tools/strong/phone.mjs 4 12 8`, laptop 88% busy, 2 games a size) | 3 / 4 / 5 / 6 / 7 players: **1.09 / 1.39 / 1.57 / 1.39 / 1.27 s**; average 0.56 / 0.72 / 0.70 / 0.84 / 0.76 s. All under 2 s. The full 12x16 is not (3.1 s with 3 players, 3.4 s with 5) |
+| All computers of a turn | 2 to 6 of them think at the same time. Picks are simultaneous, so they can start the moment the hands are passed, while the person is still choosing. One worker takes them one after another: *reasoned* about 2 s a turn with 4 players and 4.5 s with 7 at quarter speed, mostly hidden behind the person's own thinking |
+| Worker | New: today computers answer inside the engine, at once. The worker gets `E.view(st, seat)` and that seat's memory, **never the game state** |
+| Memory | New: per computer seat its own hands, its own picks, a pile it was shown (`infoFromView` in `info.js`). It must be saved with the game and go back with Undo |
+| Replay | Study rebuilds a game from the seed and the person's picks. With this computer the computers' picks must be saved too |
+| Stays on today's Hard | Leaders, the Daily, hints, Study's "points lost", the guided game |
+| Before it ships | The site's form was timed but **not played**: one match, one of it among shaky Hards with 4 players, 100 seeds, same bar (lower bound above 40%). iPhone speed is not measured |
+| Tim's | Whether it replaces Hard or becomes a new level, and its name |
+
+## The training pilot (nothing built; the auditor first)
+**The question:** does a small net trained on strong games beat `halving-12x16-shaky` at the same thinking time?
+
+**What it learns to judge:** the table right after a turn, for one seat: (1) its chance of winning, (2) its final margin over the best rival. It replaces "everybody on Hard to the end" by a judgement learned from strong games.
+
+**Inputs** (one file for training and play)
+- For me, my left, my right, and the sum of the others: coins, shields, military so far, science symbols, colours, what it makes and sells, prices, stages built and what the next ones need, points now, and which later cards its chains make free.
+- Age and turn.
+- The cards of the hand about to reach me, and of the ones behind it, as far as the *made-up world* says. The net never sees a real hidden card: in play it only judges made-up worlds, and in training it gets each seat's made-up world, not the truth. The honesty check runs on it as on everybody else.
+
+**Shape:** one small city net (about 90 → 64 → 32) used for every seat, a small card table for hands, then about 180 → 96 → 2. Around 40,000 weights, plain JavaScript, our own trainer, no packages.
+
+**How it plays** (dev picks one): `net1` = every candidate in the same made-up worlds, then ask the net at once; `cut2` and `cut4` = play on for 1 or 3 more turns with shaky Hards first. Same halving, same candidates.
+
+**Rounds:** round 0 learns from shaky Hard games (an untrained-by-itself judge, also the control). Rounds 1 to 8: the net of the round before plays itself with a small `net1`; a quarter of the seats are shaky Hards, so it doesn't forget ordinary players; the first picks are mixed for variety. Both 3 and 4 players, 1st edition, random wonders and sides. Each round learns from the last 3.
+
+**Seeds:** practice from 10,000,000, dev 400000, final 500000, growth 600000. No overlap.
+
+| Step | Fixed in advance | Job-hours (*reasoned*) |
+|---|---|---|
+| Training, rounds 0-8 | 6 jobs at once, 20 minutes each, then one job learns. The last round's net is used, never the best-looking one | 20 to 24 |
+| dev (not counted) | the 3 forms, 75 seeds each, one among look-aheads, 4 players. Chosen: most wins among those at most 1.1 times the look-ahead's ms a move | 1 to 2 |
+| **final (counted, one read)** | (1) one net player among three look-aheads, 4 players, 200 seeds = 800 games: **lower 95% bound above 30%** (fair 25). (2) one look-ahead among three net players, 100 seeds = 400 games: **upper bound below 25%**. Both must pass | 1 to 3 |
+| For information | 3 players; the same form with round 0's net (did playing itself add anything?); among shaky Hards | 1 to 2 |
+| growth | round 8 against round 5, 100 seeds. Lower bound at or below 25% = no more rounds of this kind | 1 |
+| **Total** | at most 6 jobs at once | **24 to 32, limit 40. Training is at least 70%** |
+
+**Stop rules**
+- Any replay, honesty, planted-cheat or legality test fails: stop, nothing counts.
+- After round 3, `net1` alone among Hards (4 players, 100 seeds) has a lower bound at or below 25%: stop, report.
+- dev: no form wins more than 25%: don't spend the final. The look-ahead is then the answer.
+- Final missed: no second form, net or seed.
+- 32 job-hours used before the final: stop, report.
+
+**First in the pilot, before any training:** measure the net's speed. The budget assumes about 40 microseconds a judgement; above 100, shrink the net first.
+
+## What could mislead us
+- Every computer here was raised on Hard's numbers, the look-ahead's candidates too: a move Hard ranks below 12th is never tried. No human games were tested.
+- Sizes: matches with 3 and 4 players in the 1st edition only. 5 to 7 players and the 2nd edition are covered by the rules and honesty tests, not by matches.
+- Made-up worlds treat every fitting world as equally likely. A real player's sold card is more often a weak one.
+- Speeds are GitHub's and a busy laptop's, not an iPhone's.
