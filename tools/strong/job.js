@@ -1,0 +1,55 @@
+// What each GitHub step runs, all sizes and seeds in one place (docs/strong-computer-plan.md).
+//   node tools/strong/job.js plan          the jobs of the step named in .github/strong-run.json (for the workflow)
+//   node tools/strong/job.js run <part>    one job: 4 processes, results in out/
+//   node tools/strong/job.js merge <dir>   joins all results and prints the table
+//   SMALL=1 RUN_STEP=screen PROCS=1 node tools/strong/job.js run 0    a tiny local rehearsal on other seeds
+'use strict';
+const fs = require('fs'), path = require('path'), { fork } = require('child_process');
+const A = require('./arena.js'), S = require('./search.js');
+const PROCS = +process.env.PROCS || 4, SMALL = !!process.env.SMALL;
+
+// Each match: [name, the one, the field, players, seeds]. Every seed is n games: `the one` sits once in each seat among
+// copies of `the field`. A fair share is 1/n.
+const MAIN = ['halving-12x16', S.halving(12, 16)];
+const STEPS = {
+  screen: { parts: 6, seed: 100000, minutes: 44, matches: [
+    ['one halving-12x16 among Hards', MAIN[1], A.hardPlayer, 4, 100],
+    ['one halving-12x16 among Hards', MAIN[1], A.hardPlayer, 3, 100],
+    ['one Hard among halving-12x16', A.hardPlayer, MAIN[1], 4, 60],
+    ['judged by points, among halving-12x16', S.halving(12, 16, 'points'), MAIN[1], 4, 100],
+    ['judged by won or not, among halving-12x16', S.halving(12, 16, 'win'), MAIN[1], 4, 100],
+    ['four times the thinking (12x64), among halving-12x16', S.halving(12, 64), MAIN[1], 4, 75],
+    ['a quarter of the thinking (12x4), among halving-12x16', S.halving(12, 4), MAIN[1], 4, 75],
+  ] },
+};
+const step = () => process.env.RUN_STEP || JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/strong-run.json'), 'utf8')).step;
+const clock = () => ({ ms: 0, n: 0, max: 0 }), label = (m) => `${m[0]} (${m[3]} players)`;
+
+// one process: its share of the seeds; it stops at the time limit, whatever the scores are
+function child(name, slot, slots) {
+  const o = STEPS[name], M = o.matches.map((m) => (SMALL ? [...m.slice(0, 4), slots] : m)), t0 = Date.now(), rows = {}, one = {}, field = {};
+  for (const m of M) { const k = label(m); rows[k] = []; one[k] = clock(); field[k] = clock(); }
+  for (let i = slot; i < Math.max(...M.map((m) => m[4])); i += slots) for (const m of M) {
+    if (i >= m[4] || Date.now() - t0 > o.minutes * 60000) continue;
+    const k = label(m); rows[k].push([i, ...A.table(m[1], m[2], m[3], (SMALL ? 50000000 : 0) + o.seed + i, { time: one[k], timeField: field[k] })]);
+  }
+  fs.mkdirSync('out', { recursive: true }); fs.writeFileSync(`out/${name}-${slot}.json`, JSON.stringify({ name, rows, one, field, want: M.map((m) => [label(m), m[3], m[4]]), minutes: (Date.now() - t0) / 60000 }));
+}
+function merge(dir) {
+  const all = {}; let want = [], min = 0, files = 0;
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const f = path.join(d, e.name); if (e.isDirectory()) return walk(f); if (!/^[a-z]+-\d+\.json$/.test(e.name)) return;
+    const j = JSON.parse(fs.readFileSync(f, 'utf8')); want = j.want; min += j.minutes; files++;
+    for (const k in j.rows) { const x = all[k] = all[k] || { rows: [], one: clock(), field: clock() }; x.rows.push(...j.rows[k]); for (const w of ['one', 'field']) { x[w].ms += j[w][k].ms; x[w].n += j[w][k].n; x[w].max = Math.max(x[w].max, j[w][k].max); } }
+  });
+  walk(dir); console.log('| match | games (wanted) | wins % (fair) | 95% | points over the others | rivals beaten % | ms a move (slowest) | the field\'s ms |\n|---|---|---|---|---|---|---|---|');
+  for (const [k, n, seeds] of want) { const x = all[k], s = A.summary(x.rows.map((r) => r.slice(1)), n); console.log(`| ${k} | ${s.games} (${n * seeds}) | **${s.win}** (${(100 / n).toFixed(1)}) | ${s.lo} to ${s.hi} | ${s.points} ± ${s.pointsCi} | ${s.ahead} | ${(x.one.ms / x.one.n).toFixed(1)} (${x.one.max.toFixed(0)}) | ${(x.field.ms / x.field.n).toFixed(1)} |`); }
+  console.log(`\n${files} processes, ${(min / 60).toFixed(2)} process-hours`);
+}
+if (require.main === module) {
+  const [, , what, a, b, c] = process.argv;
+  if (what === 'plan') { const s = step(); if (!STEPS[s]) throw new Error('unknown step ' + s); console.log('parts=' + JSON.stringify(Array.from({ length: STEPS[s].parts }, (_, i) => i))); console.log('step=' + s); } else if (what === 'run') {
+    const s = step(), n = SMALL ? PROCS : STEPS[s].parts * PROCS;
+    for (let j = 0; j < PROCS; j++) fork(__filename, ['child', s, +a * PROCS + j, n]).on('exit', (x) => { if (x) { process.exitCode = 1; console.log('a process failed'); } });
+  } else if (what === 'child') child(a, +b, +c); else if (what === 'merge') merge(a);
+}
