@@ -43,6 +43,7 @@ jobs:
           - { name: time, browser: 1, run: 'node tests/expert-time.mjs' }
           - { name: time-slowed, browser: 1, run: 'sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs' }
           - { name: old-page-tests, browser: 1, serve: 1, run: 'u=http://localhost:8123/; x=0; node tests/endview-ui.mjs $u || x=1; node tests/fit-ui.mjs $u || x=1; node tools/ui-check.mjs $u || x=1; node tools/vis-check.mjs $u || x=1; node tools/fx-check.mjs $u || x=1; node tools/pwa-check.mjs || x=1; exit $x' }   # tests/challenge-ui.mjs needs the _profile folder next to the repo: only on the laptop
+          - { name: old-page-tests-on-main, browser: 1, serve: 1, run: 'git fetch -q --depth 1 origin main; git checkout -q FETCH_HEAD -- js css index.html sw.js tests tools; u=http://localhost:8123/; x=0; node tests/endview-ui.mjs $u || x=1; node tests/fit-ui.mjs $u || x=1; node tools/ui-check.mjs $u || x=1; node tools/vis-check.mjs $u || x=1; node tools/fx-check.mjs $u || x=1; node tools/pwa-check.mjs || x=1; exit $x' }   # the same on the live site's files: what failed there before is not new
           - { name: edge, browser: 1, serve: 1, run: 'node tools/edge-check.mjs http://localhost:8123/' }
     name: ${{ matrix.name }}
     steps:
@@ -62,7 +63,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p shots
-          (${{ matrix.run }}) 2>&1 | tee report.txt
+          ( ${{ matrix.run }} ) 2>&1 | tee report.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'check-${{ matrix.name }}', path: "report.txt\nshots", retention-days: 14 }

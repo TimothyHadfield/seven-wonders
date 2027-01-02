@@ -86,7 +86,7 @@ for (const [name, engine, width, height] of [['phone', 'webkit', 393, 659], ['la
   // 2. a game, started with the button
   await p.click('[data-start]'); await until(() => SWApp.store.game && SWApp.store.game.level === 'expert');
   await p.evaluate(() => { let last = performance.now(); window.__gap = 0; setInterval(() => { const n = performance.now(); window.__gap = Math.max(window.__gap, n - last); last = n; }, 10); });
-  await settled(); let z = await st(); ok(t('all Experts have picked while I am still choosing'), z.turns === 0 && z.asked === 3 && z.made === 1, { asked: z.asked }); await shot('game');
+  await settled(); let z = await st(); ok(t('all Experts have picked while I am still choosing'), z.turns === 0 && z.asked === 3 && z.made === 1, { asked: z.asked }); await shot('game'); await p.evaluate(() => { window.__gap = 0; });   // a screenshot stops the page too
   for (let i = 0; i < 8; i++) { await myTurn(); await mine(); } await settled(); z = await st();
   let msgs = await p.evaluate(() => window.__asked.filter((q) => q.m.q)); const found = msgs.flatMap((x) => secrets(x.m, x.st));
   ok(t('one question a pick, one worker'), z.turns === 8 && new Set(msgs.map((x) => [x.m.q.age, x.m.q.turn, x.m.q.phase, x.m.q.seat].join())).size === msgs.length && z.made === 1, { asked: msgs.length });

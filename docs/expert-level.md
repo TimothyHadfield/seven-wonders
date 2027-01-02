@@ -3,7 +3,7 @@
 A look-ahead above Hard, no training. All measurements, bars and seeds: `docs/strong-computer-plan.md` on branch `strong-computer`.
 
 ## How it plays
-It takes Hard's 12 best choices, makes up hands, a discard pile and later ages that fit what its seat has seen, and plays each choice on to the end of the game in the same made-up worlds, with everybody on Hard with a slightly shaky hand. The weaker half of the choices drops out and the rest get more worlds, until one is left: about 170 to 390 games a pick.
+It takes Hard's 12 best choices, makes up hands, a discard pile and later ages that fit what its seat has seen, and plays each choice on to the end of the game in the same made-up worlds, with everybody on Hard with a slightly shaky hand. The weaker half of the choices drops out and the rest get more worlds, until one is left: on average 290 games a pick with 3 or 4 players, 150 with 7.
 
 | File | What |
 |---|---|
@@ -38,7 +38,17 @@ Alone against three Experts (run 53307638007, 400 games each): a military player
 `tests/expert-moves.json` holds 84 answers of the measured program (5 tables in each edition). The page's program gives the same ones, in node and in the page's worker.
 
 ## Time
-TIME-TABLE
+`node tests/expert-time.mjs` on GitHub (run 53308508005): 494 picks, every table, asked as the page asks, the clock on. Every pick got its full number of games, also on the slowed computer.
+
+| Players | games a pick (1st / 2nd edition) | longest, full speed | longest, whole browser held to a quarter of one processor |
+|---|---|---|---|
+| 3 | 287 / 254 | 50 ms | **1,097 ms** (first pick of a game, Safari's engine; middle 97 to 298) |
+| 4 | 271 / 286 | 46 ms | 403 ms |
+| 5 | 208 / 216 | 44 ms | 602 ms |
+| 6 | 171 / 191 | 47 ms | 293 ms |
+| 7 | 148 / 148 | 51 ms | 305 ms |
+
+These are times for one seat. At a table of 7, six seats think one after the other while you choose; if you pick at once, they share 1.7 s.
 
 **NOT measured:** a real iPhone.
 

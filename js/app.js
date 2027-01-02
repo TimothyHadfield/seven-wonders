@@ -359,6 +359,7 @@
     const o = opt || {}, s = store.settings;
     const n = o.n || s.n, level = o.level || s.level, expert = level === 'expert';
     if (expert && !EX.can({ ed: o.ed || s.ed, leaders: s.leaders }, n)) { renderPlay(); return; }   // the setup screen doesn't offer this
+    if (isStuck() && P) P.cancel('g');   // replaced while the Expert could not go on: not your loss
     if (window.COACH && COACH.closeOffer) COACH.closeOffer();   // the guided-game offer never stays over a game
     const names = ['You'];
     const bots = [null];
