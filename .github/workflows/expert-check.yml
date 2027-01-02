@@ -1,10 +1,11 @@
 name: expert check
 # The Expert level on GitHub, never on the site. Push to a branch:
 #   expert-check/...  all tests of the repo, each group on its own computer, and its thinking time
+#   expert-page/...   only its page test, also four times each with two wonders that have a turn of their own
 #   expert-time/...   only its thinking time on a slowed computer, two computers side by side
 on:
   push:
-    branches: ['expert-check/**', 'expert-time/**']
+    branches: ['expert-check/**', 'expert-time/**', 'expert-page/**']
 permissions:
   contents: read
 jobs:
@@ -26,6 +27,26 @@ jobs:
           mkdir -p ~/.claude/tools && cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright >/dev/null
           npx playwright install --with-deps chromium webkit >/dev/null
       - run: sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs
+
+  page:
+    if: startsWith(github.ref_name, 'expert-page/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        wonder: ['', halikarnassos, babylon]
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Browsers
+        run: |
+          mkdir -p ~/.claude/tools && cd ~/.claude/tools && npm init -y >/dev/null && npm i playwright >/dev/null
+          npx playwright install --with-deps chromium webkit >/dev/null
+      - run: |
+          x=0; for i in 1 ${{ matrix.wonder && '2 3 4' || '' }}; do WONDER=${{ matrix.wonder }} node tests/expert.ui.mjs || x=1; done; exit $x
 
   check:
     if: startsWith(github.ref_name, 'expert-check/')

@@ -56,4 +56,6 @@ These are times for one seat. At a table of 7, six seats think one after the oth
 - `js/engine.js`, `js/cards.js` or `js/bots.js`: change `js/expert-search.js` too (`tests/expert.test.js` fails until they agree) and measure again.
 - Any of the three files: bump its `?v=` (in `index.html`, in `WORKER` in `js/expert.js`, in `js/expert-worker.js`) and pwa `data-version`.
 - `g.acts` holds picks of several seats: one without `s` is yours.
-- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (33 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>`; only the time on slowed computers: `expert-time/<name>`.
+- Tests: `node tests/expert.test.js`, `node tools/expert-faults.js` (33 planted faults), `node tests/expert.ui.mjs`, `node tests/expert-time.mjs`. On GitHub: push to `expert-check/<name>` (everything); only the page test: `expert-page/<name>`; only the time on slowed computers: `expert-time/<name>`.
+- On GitHub's Linux, `old-page-tests` has 5 layout failures (fonts) that main has too: compare with `old-page-tests-on-main`. On the laptop, `tools/edge-check.mjs` has 1 on main as well: at 320 px the setup screen scrolls (551 over 496; with the fourth level button 566).
+- **The page test deals at random.** Halikarnassos' free build and Babylon's seventh card give you a turn of your own between two picks: a test that counts turns breaks there (two false alarms, 2027-01-02).
