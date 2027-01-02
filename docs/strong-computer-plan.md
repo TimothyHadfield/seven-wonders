@@ -17,10 +17,11 @@ Branch `strong-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/
 | The box: is it a peek? | run 53305342939 | done, read once: no, it wins the same with nothing but a line of text |
 | Auditor | 2027-01-02 | **GO WITH CHANGES** for page work and pilot, accepted by the lead; no cheating found. The changes are in "The auditor's changes" and in the pilot below |
 | The site form's own run | run 53306534234 | done, read once: **every bar passed** (below) |
-| The page | branch `expert-level`, worktree `wt/sevenwonders-expert` | being built: level "Expert" above Hard, at first 3-4 players, 1st edition |
-| Training pilot | first step only (Hard's weights fitted to the look-ahead) | starts after the site form's run is read |
+| Military players among Experts | run 53307638007 | done, read once: **passed**, one of them wins 9.1% (bar: upper bound below 20%) |
+| The page | branch `expert-level`, worktree `wt/sevenwonders-expert`, its `docs/expert-level.md` | level "Expert" above Hard, 3-7 players, both editions; the lead merges when its checks hold |
+| Training pilot, first step | runs 53308393928, 53310073491 | done, read once: **both bars missed**, the fitted weights are dropped. STOPPED here; the net needs the lead's word |
 
-**Order:** the site form's run, the page meanwhile, then the pilot's first step. Nothing goes to main. GitHub used before this: 1.2 job-hours.
+Nothing goes to main from this branch. GitHub used in all: about 2.3 job-hours.
 **The computer to beat:** `halving(12, 16, 'soft', false, 0.5)` in `tools/strong/search.js`, called `halving-12x16-shaky` here.
 
 Tests: `node tests/strong.test.js` (8, about 45 s). Start a GitHub step: put its name in `.github/strong-run.json`, commit, `git push origin strong-computer:refs/heads/strong-run/<name>` (steps, sizes, seeds: `tools/strong/job.js`).
@@ -198,6 +199,16 @@ Step `military`, 4 players, 1st edition, seeds 310000-310099, 400 games a row, o
 | | one among three military players, and the site form in the same seats, 500 seeds each (330000-330499), compared seed by seed | **lower 95% bound of the difference above -3 points of wins** |
 
 **The fit (run 53308393928, read once):** 42,166 picks learned from, 13,939 others checked. Log loss on the others **1.495, Hard 1.650**; same first choice 45.6%, Hard 42.2%. So it goes to the games. What changed most: red cards +2.4 points, green -0.7, brown -0.7, purple +0.6, and a neighbour's gain counts half as much.
+
+**The games (run 53310073491, read once 2027-01-02, 0.45 job-hours): BOTH BARS MISSED. The fitted weights are dropped, the site form stays as it is.**
+| Row | Games | Wins | 95% | Points over the others |
+|---|---|---|---|---|
+| fitted, one among three site forms | 1,200 | **24.7%** (fair 25) | 22.1 to 27.3 | +0.1 |
+| fitted, among military | 2,000 | 58.1% | 56.0 to 60.3 | +6.2 |
+| site form, among military | 2,000 | 66.3% | 64.2 to 68.3 | +8.0 |
+| the difference, seed by seed | 500 seeds | **-8.1 points of wins** | -11.0 to -5.2 | |
+
+What it says: predicting the look-ahead's picks better did not make the look-ahead play better. Why it got worse against military players was not looked into (*a guess*: in its playouts everybody now likes red cards, so its picture of the rivals changed too). As fixed in advance: no second fit, no other settings. The net (the rest of the pilot) has not been started and needs the lead's word.
 
 Both bars must pass, one read, together at most 3 job-hours (*reasoned*: about 1). Then stop and report. The fit sees only 4 players and the 1st edition: if it is kept, other tables need their own games before the page uses it there.
 **Auditor's changes to the rest:** the stop after round 3 is 20% among look-aheads, and a lower bound above 25% against round 0. Practice rivals play mixed styles. The final must also be no worse than the look-ahead against the styles. At most 6 jobs at once, 40 job-hours, 70% training. Where the text below says something else, this line counts.
