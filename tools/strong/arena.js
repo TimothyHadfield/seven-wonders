@@ -9,6 +9,10 @@ const stream = (seed, k) => F.rng((Math.imul(seed ^ 0x5bd1e995, 0x9E3779B1) ^ Ma
 const hardPlayer = (q) => { if (q.kind === 'discard') return F.hardDiscard(q.S, q.seat); const A = new F.Acts(); F.hard(q.S, q.seat, A); return pickOf(A, q.seat); };
 // Hard with a shaky hand: the site's own noise formula. About as strong as Hard, but nobody can know its next pick.
 const noisyPlayer = (noise) => (q, r) => { if (q.kind === 'discard') return F.hardDiscard(q.S, q.seat); const A = new F.Acts(); F.hard(q.S, q.seat, A, { ...F.HARD, noise, rand: r }); return pickOf(A, q.seat); };
+// Any weights as a player. STYLES: the site's Medium, and Hards in love with one colour (brown, grey, blue, yellow, red, green, purple).
+const weighted = (W) => (q, r) => { const X = W.noise ? { ...W, rand: r } : W; if (q.kind === 'discard') return F.hardDiscard(q.S, q.seat, X); const A = new F.Acts(); F.hard(q.S, q.seat, A, X); return pickOf(A, q.seat); };
+const fond = (col, pts) => ({ ...F.HARD, like: [0, 1, 2, 3, 4, 5, 6].map((c) => (c === col ? pts : 0)) });
+const STYLES = { medium: require('../../js/bots.js').BASE, science: fond(5, 4), military: fond(4, 4), civilian: fond(2, 4) };
 const pickOf = (A, s) => ({ k: A.k[s], i: A.i[s], L: A.L[s], R: A.R[s], coin: A.coin[s] });
 
 // what one seat is shown
@@ -97,4 +101,4 @@ function text(q) {
   const { S, info } = q, T = S.T, name = (w) => { for (const k in T.wonder) for (const s of ['A', 'B']) if (T.wonder[k][s] === w) return [k, s]; };
   return JSON.stringify({ ed: T.ed, n: S.n, all: Array.from(S.all), wonders: S.W.map(name), at: { age: S.age, turn: S.turn, phase: S.phase, who: S.who, dn: S.dn, after: S.after }, kind: q.kind, seat: q.seat, done: q.done, ended: q.ended, hand: q.hand, pile: q.pile, info: { hands: info.hands, acts: info.acts, mine: info.mine, taken: info.taken, pile: info.pile, pileAt: info.pileAt } });
 }
-module.exports = { ask, text, isolated, game, table, summary, stream, hardPlayer, noisyPlayer, pickOf };
+module.exports = { ask, text, isolated, game, table, summary, stream, hardPlayer, noisyPlayer, weighted, STYLES, pickOf };

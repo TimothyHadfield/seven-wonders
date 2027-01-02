@@ -11,6 +11,7 @@ const PROCS = +process.env.PROCS || 4, SMALL = !!process.env.SMALL;
 // Each match: [name, the one, the field, players, seeds]. Every seed is n games: `the one` sits once in each seat among
 // copies of `the field`. A fair share is 1/n.
 const MAIN = ['halving-12x16', S.halving(12, 16)];
+const SITE = S.halving(12, 8, 'soft', true, 0.5);
 const STEPS = {
   screen: { parts: 6, seed: 100000, minutes: 44, matches: [
     ['one halving-12x16 among Hards', MAIN[1], A.hardPlayer, 4, 100],
@@ -34,6 +35,15 @@ const STEPS = {
   box: { parts: 2, seed: 200000, minutes: 30, matches: [
     ['in a box, among Hards', A.isolated((X) => X.halving(12, 16)), A.hardPlayer, 4, 60],
     ['in a box, among Hards', A.isolated((X) => X.halving(12, 16)), A.hardPlayer, 3, 60],
+  ] },
+  // the form the page will use, at every table it may be opened for. Hard sits in the same seats on the same seeds for comparison
+  site: { parts: 4, seed: 300000, minutes: 25, matches: [
+    ...['medium', 'science', 'military', 'civilian'].flatMap((k) => [['site form among ' + k, SITE, A.weighted(A.STYLES[k]), 4, 100], ['Hard among ' + k, A.hardPlayer, A.weighted(A.STYLES[k]), 4, 100]]),
+    ['wrong model (imagines science rivals), among Hards', S.halving(12, 8, 'soft', true, 0.5, { rivals: A.STYLES.science, me: require('./fast.js').HARD }), A.hardPlayer, 4, 100],
+    ['site form among shaky Hards', SITE, A.noisyPlayer(0.5), 3, 100],
+    ['site form among shaky Hards', SITE, A.noisyPlayer(0.5), 5, 100],
+    ['site form among shaky Hards', SITE, A.noisyPlayer(0.5), 7, 100],
+    ['site form among shaky Hards, 2nd edition', SITE, A.noisyPlayer(0.5), 4, 100, { ed: 2 }],
   ] },
 };
 const step = () => process.env.RUN_STEP || JSON.parse(fs.readFileSync(path.join(__dirname, '../../.github/strong-run.json'), 'utf8')).step;

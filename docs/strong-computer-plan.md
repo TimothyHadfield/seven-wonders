@@ -15,10 +15,12 @@ Branch `strong-computer`, worktree `C:/Users/timha/AppData/Local/Temp/claude/wt/
 | Look-ahead screen 1 | run 53301228838 | done, read once: all bars passed, but its wins among Hards flatter it |
 | Look-ahead screen 2 | run 53303948593 | done, read once: **87.8% (4 players) and 93.7% (3 players) among rivals it can't predict**; imagining shaky rivals is better still |
 | The box: is it a peek? | run 53305342939 | done, read once: no, it wins the same with nothing but a line of text |
-| Training pilot | planned below, **nothing built** | waits for the auditor |
-| Site | not touched | waits for the auditor and the lead |
+| Auditor | 2027-01-02 | **GO WITH CHANGES** for page work and pilot, accepted by the lead; no cheating found. The changes are in "The auditor's changes" and in the pilot below |
+| The site form's own run | step `site`, branch `strong-run/site` | bars fixed below; see "Result of the site form's run" once read |
+| The page | branch `expert-level`, worktree `wt/sevenwonders-expert` | being built: level "Expert" above Hard, at first 3-4 players, 1st edition |
+| Training pilot | first step only (Hard's weights fitted to the look-ahead) | starts after the site form's run is read |
 
-**Next step:** an independent auditor reads this file. Nothing else is running. GitHub used so far: 1.2 job-hours of the 5 allowed for the screen.
+**Order:** the site form's run, the page meanwhile, then the pilot's first step. Nothing goes to main. GitHub used before this: 1.2 job-hours.
 **The computer to beat:** `halving(12, 16, 'soft', false, 0.5)` in `tools/strong/search.js`, called `halving-12x16-shaky` here.
 
 Tests: `node tests/strong.test.js` (8, about 45 s). Start a GitHub step: put its name in `.github/strong-run.json`, commit, `git push origin strong-computer:refs/heads/strong-run/<name>` (steps, sizes, seeds: `tools/strong/job.js`).
@@ -138,7 +140,26 @@ So the wins among Hards are real but flattering: Hard is predictable to the card
 | Before it ships | The site's form was timed but **not played**: one match, one of it among shaky Hards with 4 players, 100 seeds, same bar (lower bound above 40%). iPhone speed is not measured |
 | Tim's | Whether it replaces Hard or becomes a new level, and its name |
 
-## The training pilot (nothing built; the auditor first)
+## The auditor's changes: the site form's own run, fixed BEFORE the games
+Step `site`, seeds 300000-300099 in every row, 1st edition unless said, one read, about 0.5 job-hours.
+**Site form** = `halving(12, 8, 'soft', true, 0.5)`.
+Styles (`STYLES` in `arena.js`): `medium` = the site's Medium; `science`, `military`, `civilian` = Hard with 4 extra points for every green, red or blue card. Measured before the run on other seeds, four of a kind hold 3.5 green / 3.0 red / 3.5 blue cards each, and one alone among Hards wins 17.7 / 22.6 / 9.9% (Medium 5.4%; fair 25%).
+
+| Row | Players | Games | Bar (95% interval over seeds) |
+|---|---|---|---|
+| among medium, science, military, civilian: four rows | 4 | 400 each | each: lower bound above **40%**, and wins at least **15 percentage points** more than Hard in the same seats on the same seeds |
+| wrong model: among Hards, but it imagines shaky science rivals, its own seat on plain Hard | 4 | 400 | lower bound above **40%** |
+| among shaky Hards | 3 | 300 | lower bound above **45%** |
+| among shaky Hards | 5 | 500 | opens 5 players if the lower bound is above **32%** (1.6 x 20) |
+| among shaky Hards | 7 | 700 | opens 7 players if above **22.9%** (1.6 x 14.3) |
+| among shaky Hards, 2nd edition, random sides | 4 | 400 | opens the 2nd edition if above **40%** (1.6 x 25) |
+
+A missed bar closes only its own row, except the first three kinds: those are the level itself, so a miss there is reported before the page goes anywhere.
+
+## The training pilot (only its first step is approved for now)
+**First step (3 job-hours):** fit Hard's weights to the look-ahead's own picks and use the fitted weights in its playouts. Kept if its lower bound among look-aheads is above 25%. Details and seeds are added here before its games.
+**Auditor's changes to the rest:** the stop after round 3 is 20% among look-aheads, and a lower bound above 25% against round 0. Practice rivals play mixed styles. The final must also be no worse than the look-ahead against the styles. At most 6 jobs at once, 40 job-hours, 70% training. Where the text below says something else, this line counts.
+
 **The question:** does a small net trained on strong games beat `halving-12x16-shaky` at the same thinking time?
 
 **What it learns to judge:** the table right after a turn, for one seat: (1) its chance of winning, (2) its final margin over the best rival. It replaces "everybody on Hard to the end" by a judgement learned from strong games.

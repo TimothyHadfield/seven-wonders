@@ -18,7 +18,7 @@ function candidates(q, most) {
   return out.slice(0, most);
 }
 // Runs `worlds` new worlds for the moves `on`, adds to x.sum and x.num
-function look(q, P, on, worlds, r, worth, rival) {
+function look(q, P, on, worlds, r, worth, rival, mine) {
   const me = q.seat;
   for (let w = 0; w < worlds; w++) {
     const W = fill(room(q.S, 0), P, r);
@@ -32,23 +32,23 @@ function look(q, P, on, worlds, r, worth, rival) {
         const B = Object.assign(OWN, {}); for (const k of ['k', 'i', 'L', 'R', 'coin']) B[k].set(A[k]);
         B.k[me] = x.k; B.i[me] = x.i; B.L[me] = x.L; B.R[me] = x.R; B.coin[me] = x.coin; S.play(B, q.kind === 'seventh' ? me : -1);
       }
-      F.playout(S, rival); x.sum += worth(margin(S, me)); x.num++;
+      F.playout(S, rival, me, mine); x.sum += worth(margin(S, me)); x.num++;
     }
   }
 }
 const OWN = new F.Acts();
 // moves = how many candidates, first = worlds in the first round; then the weaker half is dropped and the worlds doubled until one is left
 // even = true: fewer worlds early in the game and at big tables, where one game to the end takes longest, so no move is much slower than the rest
-function halving(moves, full, worthName = 'soft', even = false, noise = 0) {   // noise: imagine everybody as Hard with a shaky hand
+function halving(moves, full, worthName = 'soft', even = false, noise = 0, as = null) {   // noise: imagine everybody as Hard with a shaky hand; as: {rivals, me} = other weights to imagine
   const worth = WORTH[worthName];
   return (q, r) => {
-    const rival = noise ? { ...F.HARD, noise, rand: r } : F.HARD;
+    const rival = noise ? { ...(as ? as.rivals : F.HARD), noise, rand: r } : as ? as.rivals : F.HARD, mine = as ? as.me : rival;
     const first = even ? full * Math.min(1, 9 / (18 - (q.age - 1) * 6 - Math.min(q.done, 5))) * Math.min(1, 4 / q.n) : full;
     let on = candidates(q, moves);
     if (on.length > 1) {
       const P = q.info.prepare(q.age, q.done, q.ended); on.forEach((x) => { x.sum = 0; x.num = 0; });
       // the same work whatever the number of choices: moves x first looks a round
-      for (let size = on.length; size > 1; size = Math.ceil(size / 2)) { on = on.slice(0, size); look(q, P, on, Math.max(1, Math.round(moves * first / size)), r, worth, rival); on.sort((a, b) => b.sum / b.num - a.sum / a.num); }
+      for (let size = on.length; size > 1; size = Math.ceil(size / 2)) { on = on.slice(0, size); look(q, P, on, Math.max(1, Math.round(moves * first / size)), r, worth, rival, mine); on.sort((a, b) => b.sum / b.num - a.sum / a.num); }
     }
     const b = on[0]; return q.kind === 'discard' ? b.c : { k: b.k, i: b.i, L: b.L, R: b.R, coin: b.coin };
   };

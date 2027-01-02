@@ -320,7 +320,8 @@ function hard(S, p, A, W = HARD, list) {
   for (let i = 0; i < hn; i++) {
     const c = S.hand[o + i]; let hate = 0;
     if (W.hate && hn > 1) { if (buildCost(S, nxt, c)) { const cost = BC + PL + PR; hate = W.hate * Math.max(0, cardValue(S, nxt, c, W) - cost * 0.33); } }
-    if (buildCost(S, p, c)) { const L = PL, R = PR, coin = BC; put(BUILD, i, c, L, R, coin, cardNow(S, p, c, base, W) - ((coin + L + R) * cv + (L + R) * W.pay) + hate); } else if (olyOk && !S.name[p * NAMES + S.T.card[c].name]) put(OLY, i, c, 0, 0, 0, cardNow(S, p, c, base, W) - 1.2 * (4 - L3) / 3 + hate);
+    const like = W.like ? W.like[S.T.card[c].col] : 0;   // a style: extra points for a colour it is fond of
+    if (buildCost(S, p, c)) { const L = PL, R = PR, coin = BC; put(BUILD, i, c, L, R, coin, cardNow(S, p, c, base, W) + like - ((coin + L + R) * cv + (L + R) * W.pay) + hate); } else if (olyOk && !S.name[p * NAMES + S.T.card[c].name]) put(OLY, i, c, 0, 0, 0, cardNow(S, p, c, base, W) + like - 1.2 * (4 - L3) / 3 + hate);
     if (stOk) put(WONDER, i, c, stL, stR, 0, stV + hate);
     put(SELL, i, c, 0, 0, 0, sellV + hate);
   }
@@ -333,11 +334,11 @@ function hardDiscard(S, p, W = HARD, list) {
 }
 const SEEN = new Uint8Array(NAMES);
 
-// everybody on Hard to the end of the game
+// everybody on W to the end of the game (seat me on mine, if given)
 const RA = new Acts();
-function playout(S, W = HARD) {
+function playout(S, W = HARD, me = -1, mine = W) {
   while (S.phase !== OVER) {
-    if (S.phase === PICK) { for (let s = 0; s < S.n; s++) hard(S, s, RA, W); S.play(RA, -1); } else if (S.phase === SEVENTH) { hard(S, S.who, RA, W); S.play(RA, S.who); } else S.takeDiscard(hardDiscard(S, S.who, W));
+    if (S.phase === PICK) { for (let s = 0; s < S.n; s++) hard(S, s, RA, s === me ? mine : W); S.play(RA, -1); } else if (S.phase === SEVENTH) { hard(S, S.who, RA, S.who === me ? mine : W); S.play(RA, S.who); } else S.takeDiscard(hardDiscard(S, S.who, S.who === me ? mine : W));
   }
 }
 
