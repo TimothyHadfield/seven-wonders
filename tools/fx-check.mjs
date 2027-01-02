@@ -110,7 +110,7 @@ for (let i = 0; i < 40; i++) {
 const won = await p.evaluate(() => SWApp.table.view().result.winners.indexOf(0) >= 0);
 await p.waitForTimeout(1200);
 if (shots) await p.screenshot({ path: join(shots, 'end-393.png') });
-await p.waitForTimeout(2500);
+await p.waitForTimeout(7000);   // the last plays stay on the table 4.5 s, then the score sheet counts up
 r = await take();
 all = all.concat(names(r));
 clash += names(r).filter(n => n === 'clash').length;

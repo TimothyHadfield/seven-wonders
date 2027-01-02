@@ -37,9 +37,10 @@ jobs:
       matrix:
         include:
           - { name: unit, run: 'for t in engine.test.js leaders.test.js study.test.js online.test.mjs fx.test.mjs expert.test.js; do node tests/$t || exit 1; done; node tools/fingerprint.js | grep f42aa43d3380ae1bcf65ab797ac89c80ee82b66f' }
-          - { name: faults, run: '(node tools/expert-faults.js 0/3 > a.txt & p=$!; node tools/expert-faults.js 1/3 > b.txt & q=$!; node tools/expert-faults.js 2/3; r=$?; wait $p; s=$?; wait $q; u=$?; cat a.txt b.txt; exit $((r+s+u)))' }
+          - { name: faults, run: 'set +e; node tools/expert-faults.js 0/3 > a.txt & p=$!; node tools/expert-faults.js 1/3 > b.txt & q=$!; node tools/expert-faults.js 2/3; r=$?; wait $p; s=$?; wait $q; u=$?; cat a.txt b.txt; exit $((r+s+u))' }
           - { name: expert-phone, browser: 1, run: 'ONLY=phone node tests/expert.ui.mjs shots' }
           - { name: expert-laptop, browser: 1, run: 'ONLY=laptop node tests/expert.ui.mjs shots' }
+          - { name: expert-wonders, browser: 1, run: 'x=0; for i in 1 2; do for w in halikarnassos babylon olympia; do echo "== $w"; WONDER=$w node tests/expert.ui.mjs || x=1; done; done; exit $x' }   # wonders with a turn of their own
           - { name: time, browser: 1, run: 'node tests/expert-time.mjs' }
           - { name: time-slowed, browser: 1, run: 'sudo systemd-run --scope -q -p CPUQuota=25% --uid=$(id -u) --setenv=HOME=$HOME --setenv=PATH=$PATH node tests/expert-time.mjs' }
           - { name: old-page-tests, browser: 1, serve: 1, run: 'u=http://localhost:8123/; x=0; node tests/endview-ui.mjs $u || x=1; node tests/fit-ui.mjs $u || x=1; node tools/ui-check.mjs $u || x=1; node tools/vis-check.mjs $u || x=1; node tools/fx-check.mjs $u || x=1; node tools/pwa-check.mjs || x=1; exit $x' }   # tests/challenge-ui.mjs needs the _profile folder next to the repo: only on the laptop

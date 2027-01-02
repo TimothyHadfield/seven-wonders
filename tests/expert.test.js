@@ -112,6 +112,9 @@ tried('it takes the best card when only one turn is left and nothing is hidden t
   // a device that gets 30 times slower in the middle of a move (time = tables copied, one or two a game): at most one game late
   const real = performance.now, copy = R.State.prototype.copy; let t = 0; R.State.prototype.copy = function (s) { t += t > 60 ? 30 : 1; return copy.call(this, s); }; performance.now = () => t;
   try { const m = R.think(g.q(), 3, 500); ok(t > 60 && t <= 570, `slowed in the middle of a move: stopped at ${t} of 500, one game is 30`); E.check(g.st, 1, m.move); } finally { performance.now = real; R.State.prototype.copy = copy; }
+  // the time runs out in the middle of the second made-up world: it doesn't count, wherever it was cut (each world starts with a copy of the same table)
+  let odd = 0; for (let k = 0; k < 6; k++) { const q = mid(4, 170 + k, 2, 2).q(), cut = (at) => { let first = null, world = 0, n = 0, u = 0; R.State.prototype.copy = function (x) { first = first || x; if (x === first) { world++; n = 0; } if (world === 2 && n++ === at) u += 1e6; return copy.call(this, x); }; performance.now = () => u; try { return JSON.stringify(R.think(q, 9, 1000).move); } finally { performance.now = real; R.State.prototype.copy = copy; } }; if (new Set([0, 2, 4, 5].map(cut)).size > 1) odd++; }
+  ok(odd === 0, 'a made-up world cut off by the clock does not count' + (odd ? ': ' + odd + ' of 6 differ' : ''));
   let late = 0; performance.now = () => (late += 50); try { const m = R.think(g.q(), 3, 1), h = B.decide(g.st, 1, 'pick', 'hard'); ok(m.played === 0 && m.move.t === h.t && m.move.i === h.i, 'no time at all: Hard\'s favourite, not a broken move'); } finally { performance.now = real; }
 }
 // ---- 4. which games it plays, and who never plays under its name
